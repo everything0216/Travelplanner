@@ -24,6 +24,11 @@ import {
   getTripPhotos,
   deletePhoto,
   getPhotoImage,
+  getPhotoFolders,
+  createPhotoFolder,
+  renamePhotoFolder,
+  deletePhotoFolder,
+  movePhotoToFolder,
 } from "../services/api";
 import "../styles/TripDetail.css";
 
@@ -70,6 +75,13 @@ function TripDetail() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoUrls, setPhotoUrls] = useState({});
 
+  // Photo Folders
+  const [photoFolders, setPhotoFolders] = useState([]);
+  const [selectedFolderId, setSelectedFolderId] = useState(null);
+  const [showFolderForm, setShowFolderForm] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const [editingFolderId, setEditingFolderId] = useState(null);
+
   
 
   const emptyFlight = {
@@ -104,6 +116,12 @@ function TripDetail() {
     
 
   const [loading, setLoading] = useState(true);
+
+  const filteredPhotos = photos.filter((photo) =>
+  selectedFolderId === null
+    ? photo.folderId == null
+    : photo.folderId === selectedFolderId
+  );
 
   // Dashboard statistics
 
@@ -191,6 +209,22 @@ function TripDetail() {
     objectUrls.forEach((url) => URL.revokeObjectURL(url));
   };
 }, [photos]);
+
+// Load photo folders
+useEffect(() => {
+  async function loadPhotoFolders() {
+    try {
+      const data = await getPhotoFolders(tripId);
+      setPhotoFolders(data);
+    } catch (error) {
+      console.error("Error loading photo folders:", error);
+    }
+  }
+
+  if (tripId) {
+    loadPhotoFolders();
+  }
+}, [tripId]);
 
   async function loadTrip() {
     try {
@@ -319,7 +353,8 @@ async function handleDeleteMemo(memoId) {
     await uploadTripPhoto(
       tripId,
       selectedFile,
-      photoCaption
+      photoCaption,
+      selectedFolderId
     );
 
     await loadPhotos();
@@ -336,6 +371,61 @@ async function handleDeleteMemo(memoId) {
     alert(`Photo upload failed: ${error.message}`);
   } finally {
     setUploadingPhoto(false);
+  }
+}
+
+async function handleCreateFolder() {
+  const name = folderName.trim();
+
+  if (!name) {
+    alert("Please enter a folder name.");
+    return;
+  }
+
+  try {
+    await createPhotoFolder(tripId, name);
+
+    const data = await getPhotoFolders(tripId);
+    setPhotoFolders(data);
+
+    setFolderName("");
+    setShowFolderForm(false);
+
+    alert("Folder created successfully!");
+  } catch (error) {
+    console.error("Error creating folder:", error);
+    alert(`Failed to create folder: ${error.message}`);
+  }
+}
+
+async function handleRenameFolder(folderId) {
+  const folder = photoFolders.find(
+    (item) => item.id === folderId
+  );
+
+  if (!folder) return;
+
+  const newName = window.prompt(
+    "Enter the new folder name:",
+    folder.name
+  );
+
+  if (newName === null || !newName.trim()) return;
+
+  try {
+    await renamePhotoFolder(
+      tripId,
+      folderId,
+      newName.trim()
+    );
+
+    const data = await getPhotoFolders(tripId);
+    setPhotoFolders(data);
+
+    alert("Folder renamed successfully!");
+  } catch (error) {
+    console.error("Error renaming folder:", error);
+    alert(`Failed to rename folder: ${error.message}`);
   }
 }
 
@@ -356,6 +446,46 @@ async function handleDeletePhoto(photoId) {
   } catch (error) {
     console.error("Error deleting photo:", error);
     alert(`Failed to delete photo: ${error.message}`);
+  }
+}
+
+async function handleDeleteFolder(folderId) {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this folder? Photos inside will be moved to Uncategorized."
+  );
+
+  if (!confirmed) return;
+
+  try {
+    await deletePhotoFolder(tripId, folderId);
+
+    const data = await getPhotoFolders(tripId);
+    setPhotoFolders(data);
+
+    // 如果刪除的是目前選擇的資料夾，切回未分類
+    if (selectedFolderId === folderId) {
+      setSelectedFolderId(null);
+    }
+
+    await loadPhotos();
+
+    alert("Folder deleted successfully!");
+  } catch (error) {
+    console.error("Error deleting folder:", error);
+    alert(`Failed to delete folder: ${error.message}`);
+  }
+}
+
+async function handleMovePhoto(photoId, folderId) {
+  try {
+    await movePhotoToFolder(photoId, folderId);
+
+    await loadPhotos();
+
+    alert("Photo moved successfully!");
+  } catch (error) {
+    console.error("Error moving photo:", error);
+    alert(`Failed to move photo: ${error.message}`);
   }
 }
 
@@ -1117,6 +1247,7 @@ const selectedItineraries = itineraries
 
       <button
         type="button"
+        className="memo-add-btn"
         onClick={() => {
           setMemoForm({ ...emptyMemo });
           setEditingMemoId(null);
@@ -1150,10 +1281,15 @@ const selectedItineraries = itineraries
         />
 
         <div className="memo-form-actions">
-          <button type="submit">
+          <button type="submit" className="memo-save-btn">
             {editingMemoId ? "Save Changes" : "Create Memo"}
           </button>
-          <button type="button" onClick={resetMemoForm}>
+
+          <button
+            type="button"
+            className="memo-cancel-btn"
+            onClick={resetMemoForm}
+          >
             Cancel
           </button>
         </div>
@@ -1190,12 +1326,15 @@ const selectedItineraries = itineraries
             <div className="memo-card-actions">
               <button
                 type="button"
+                className="memo-edit-btn"
                 onClick={() => handleEditMemo(memo)}
               >
                 Edit
               </button>
+
               <button
                 type="button"
+                className="memo-delete-btn"
                 onClick={() => handleDeleteMemo(memo.id)}
               >
                 Delete
@@ -1992,6 +2131,86 @@ const selectedItineraries = itineraries
     </div>
 
     {/* Upload Form */}
+    {/* Photo Folders */}
+<div className="photo-folders-section">
+  <div className="photo-folders-header">
+    <h3>📁 Photo Folders</h3>
+
+    <button
+      type="button"
+      onClick={() => setShowFolderForm(!showFolderForm)}
+    >
+      + New Folder
+    </button>
+  </div>
+
+  {showFolderForm && (
+    <div className="folder-create-form">
+      <input
+        type="text"
+        placeholder="Enter folder name..."
+        value={folderName}
+        onChange={(event) => setFolderName(event.target.value)}
+      />
+
+      <button type="button" onClick={handleCreateFolder}>
+        Create
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          setShowFolderForm(false);
+          setFolderName("");
+        }}
+      >
+        Cancel
+      </button>
+    </div>
+  )}
+
+  <div className="photo-folder-list">
+    <button
+      type="button"
+      className={`photo-folder-item ${
+        selectedFolderId === null ? "active" : ""
+      }`}
+      onClick={() => setSelectedFolderId(null)}
+    >
+      📂 Uncategorized
+    </button>
+
+    {photoFolders.map((folder) => (
+      <div className="photo-folder-item-wrapper" key={folder.id}>
+        <button
+          type="button"
+          className={`photo-folder-item ${
+            selectedFolderId === folder.id ? "active" : ""
+          }`}
+          onClick={() => setSelectedFolderId(folder.id)}
+        >
+          📁 {folder.name}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleRenameFolder(folder.id)}
+          title="Rename folder"
+        >
+          ✏️
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleDeleteFolder(folder.id)}
+          title="Delete folder"
+        >
+          🗑️
+        </button>
+      </div>
+    ))}
+  </div>
+</div>
     <form
       className="photo-upload-form"
       onSubmit={handlePhotoUpload}
@@ -2009,6 +2228,27 @@ const selectedItineraries = itineraries
           required
         />
       </div>
+      <div className="form-group">
+  <label>Save to Folder</label>
+  <select
+    value={selectedFolderId ?? ""}
+    onChange={(event) =>
+      setSelectedFolderId(
+        event.target.value === ""
+          ? null
+          : Number(event.target.value)
+      )
+    }
+  >
+    <option value="">Uncategorized</option>
+
+    {photoFolders.map((folder) => (
+      <option key={folder.id} value={folder.id}>
+        {folder.name}
+      </option>
+    ))}
+  </select>
+</div>
 
       <div className="form-group">
         <label>Caption</label>
@@ -2031,13 +2271,13 @@ const selectedItineraries = itineraries
     <div className="photo-gallery">
       <h3>Your Photos</h3>
 
-      {photos.length === 0 ? (
+      {filteredPhotos.length === 0 ? (
         <p className="empty-photos">
-          No photos yet. Upload your first travel memory!
+          No photos in this folder yet. Upload your first travel memory!
         </p>
       ) : (
         <div className="photo-grid">
-          {photos.map((photo) => (
+    {filteredPhotos.map((photo) => (
             <div className="photo-card" key={photo.id}>
               {photoUrls[photo.id] && (
                 <img
@@ -2083,21 +2323,22 @@ const selectedItineraries = itineraries
       >
         ×
       </button>
-      {photos.length > 1 && (
+      {filteredPhotos.length > 1 && (
         <button
           type="button"
           className="lightbox-nav prev"
           onClick={() => {
-            const currentIndex = photos.findIndex(
-              (photo) => photo.id === selectedPhoto.id
-            );
+            const currentIndex = filteredPhotos.findIndex(
+                (photo) => photo.id === selectedPhoto.id
+              );
 
-            const prevIndex =
-              (currentIndex - 1 + photos.length) % photos.length;
+              const prevIndex =
+                (currentIndex - 1 + filteredPhotos.length) %
+                filteredPhotos.length;
 
-            setSelectedPhoto(photos[prevIndex]);
-          }}
-        >
+              setSelectedPhoto(filteredPhotos[prevIndex]);
+            }}
+          >
           ‹
         </button>
       )}
@@ -2105,18 +2346,19 @@ const selectedItineraries = itineraries
         src={photoUrls[selectedPhoto.id]}
         alt={selectedPhoto.caption || "Travel photo"}
       />
-      {photos.length > 1 && (
+      {filteredPhotos.length > 1 && (
         <button
           type="button"
           className="lightbox-nav next"
           onClick={() => {
-            const currentIndex = photos.findIndex(
+            const currentIndex = filteredPhotos.findIndex(
               (photo) => photo.id === selectedPhoto.id
             );
 
-            const nextIndex = (currentIndex + 1) % photos.length;
+            const nextIndex =
+              (currentIndex + 1) % filteredPhotos.length;
 
-            setSelectedPhoto(photos[nextIndex]);
+            setSelectedPhoto(filteredPhotos[nextIndex]);
           }}
         >
           ›

@@ -294,17 +294,29 @@ export async function getMyTravelHistory() {
 
 
 // Upload a photo to a trip
-export async function uploadTripPhoto(tripId, file, caption = "") {
+
+// Upload a photo to a trip
+export async function uploadTripPhoto(
+  tripId,
+  file,
+  caption = "",
+  folderId = null
+) {
   const formData = new FormData();
 
   formData.append("file", file);
   formData.append("caption", caption);
+
+  if (folderId !== null) {
+    formData.append("folderId", folderId);
+  }
 
   return request(`${API_BASE_URL}/trips/${tripId}/photos`, {
     method: "POST",
     body: formData,
   });
 }
+
 
 // Get photos of a specific trip
 export async function getTripPhotos(tripId) {
@@ -347,4 +359,50 @@ export async function getPhotoImage(photoId) {
   }
 
   return response.blob();
+}
+
+
+// Get folders of a specific trip
+export async function getPhotoFolders(tripId) {
+  return request(`${API_BASE_URL}/trips/${tripId}/photo-folders`);
+}
+
+// Create a folder
+export async function createPhotoFolder(tripId, name) {
+  return request(`${API_BASE_URL}/trips/${tripId}/photo-folders`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name }),
+  });
+}
+
+// Rename a folder
+export async function renamePhotoFolder(tripId, folderId, name) {
+  return request(
+    `${API_BASE_URL}/trips/${tripId}/photo-folders/${folderId}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ name }),
+    }
+  );
+}
+
+// Delete a folder
+export async function deletePhotoFolder(tripId, folderId) {
+  return request(
+    `${API_BASE_URL}/trips/${tripId}/photo-folders/${folderId}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+// Move a photo to another folder or uncategorized
+export async function movePhotoToFolder(photoId, folderId) {
+  return request(`${API_BASE_URL}/photos/${photoId}/folder`, {
+    method: "PUT",
+    body: JSON.stringify({ folderId }),
+  });
 }
