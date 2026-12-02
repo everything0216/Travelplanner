@@ -16,6 +16,9 @@ public class PhotoResponse {
     private String caption;
     private LocalDateTime uploadedAt;
 
+    private Long folderId;
+
+
     public PhotoResponse(
             Long id,
             Long tripId,
@@ -26,7 +29,8 @@ public class PhotoResponse {
             String contentType,
             Long fileSize,
             String caption,
-            LocalDateTime uploadedAt
+            LocalDateTime uploadedAt,
+            Long folderId
     ) {
         this.id = id;
         this.tripId = tripId;
@@ -38,6 +42,7 @@ public class PhotoResponse {
         this.fileSize = fileSize;
         this.caption = caption;
         this.uploadedAt = uploadedAt;
+        this.folderId = folderId;
     }
 
     public Long getId() {
@@ -78,5 +83,9 @@ public class PhotoResponse {
 
     public LocalDateTime getUploadedAt() {
         return uploadedAt;
+    }
+
+    public Long getFolderId() {
+        return folderId;
     }
 }

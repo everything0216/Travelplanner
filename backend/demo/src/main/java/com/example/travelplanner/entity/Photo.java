@@ -41,6 +41,11 @@ public class Photo {
     @JoinColumn(name = "trip_id", nullable = false)
     private Trip trip;
 
+    // 照片所屬資料夾（可為 null，代表尚未分類）
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "folder_id")
+    private PhotoFolder folder;
+
     public Photo() {
     }
 
@@ -119,5 +124,13 @@ public class Photo {
 
     public void setTrip(Trip trip) {
         this.trip = trip;
+    }
+
+    public PhotoFolder getFolder() {
+        return folder;
+    }
+
+    public void setFolder(PhotoFolder folder) {
+        this.folder = folder;
     }
 }

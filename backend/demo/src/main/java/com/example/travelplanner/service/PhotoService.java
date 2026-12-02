@@ -7,6 +7,8 @@ import com.example.travelplanner.entity.Trip;
 import com.example.travelplanner.entity.User;
 import com.example.travelplanner.repository.PhotoRepository;
 import com.example.travelplanner.repository.TripRepository;
+import com.example.travelplanner.entity.PhotoFolder;
+import com.example.travelplanner.repository.PhotoFolderRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,12 +24,16 @@ public class PhotoService {
     private final TripRepository tripRepository;
     private final PhotoStorageService photoStorageService;
 
+    private final PhotoFolderRepository photoFolderRepository;
+
     public PhotoService(
             PhotoRepository photoRepository,
+            PhotoFolderRepository photoFolderRepository,
             TripRepository tripRepository,
             PhotoStorageService photoStorageService
     ) {
         this.photoRepository = photoRepository;
+        this.photoFolderRepository = photoFolderRepository;
         this.tripRepository = tripRepository;
         this.photoStorageService = photoStorageService;
     }
@@ -38,12 +44,24 @@ public class PhotoService {
             Long tripId,
             MultipartFile file,
             String caption,
+            Long folderId,
             User user
     ) {
         Trip trip = tripRepository.findAccessibleTrip(tripId, user)
                 .orElseThrow(() ->
                         new RuntimeException("Trip not found or access denied.")
                 );
+
+        PhotoFolder folder = null;
+
+        // 如果有指定資料夾，確認資料夾屬於目前旅程
+        if (folderId != null) {
+            folder = photoFolderRepository
+                    .findByIdAndTripId(folderId, tripId)
+                    .orElseThrow(() ->
+                            new IllegalArgumentException("Invalid photo folder.")
+                    );
+        }
 
         Path savedPath = photoStorageService.store(file);
 
@@ -57,6 +75,7 @@ public class PhotoService {
             photo.setFileSize(file.getSize());
             photo.setCaption(caption);
             photo.setTrip(trip);
+            photo.setFolder(folder);
 
             Photo savedPhoto = photoRepository.save(photo);
 
@@ -67,7 +86,6 @@ public class PhotoService {
             throw e;
         }
     }
-
     // 查詢指定旅程的照片
     @Transactional(readOnly = true)
     public List<PhotoResponse> getTripPhotos(Long tripId, User user) {
@@ -97,6 +115,44 @@ public class PhotoService {
                 .map(this::toResponse)
                 .toList();
     }
+
+
+    // 移動照片至指定資料夾或未分類
+    @Transactional
+    public PhotoResponse movePhoto(
+            Long photoId,
+            Long folderId,
+            User user
+    ) {
+        Photo photo = photoRepository.findById(photoId)
+                .orElseThrow(() ->
+                        new RuntimeException("Photo not found.")
+                );
+
+        Long tripId = photo.getTrip().getId();
+
+        tripRepository.findAccessibleTrip(tripId, user)
+                .orElseThrow(() ->
+                        new RuntimeException("Access denied.")
+                );
+
+        // 如果 folderId 不為 null，確認資料夾屬於照片所在的旅程
+        if (folderId != null) {
+            PhotoFolder folder = photoFolderRepository
+                    .findByIdAndTripId(folderId, tripId)
+                    .orElseThrow(() ->
+                            new IllegalArgumentException("Invalid photo folder.")
+                    );
+
+            photo.setFolder(folder);
+        } else {
+            // 移回未分類
+            photo.setFolder(null);
+        }
+
+        return toResponse(photo);
+    }
+
 
     // 刪除照片
     @Transactional
@@ -132,7 +188,10 @@ public class PhotoService {
                 photo.getContentType(),
                 photo.getFileSize(),
                 photo.getCaption(),
-                photo.getUploadedAt()
+                photo.getUploadedAt(),
+                photo.getFolder() != null
+                        ? photo.getFolder().getId()
+                        : null
         );
     }
 

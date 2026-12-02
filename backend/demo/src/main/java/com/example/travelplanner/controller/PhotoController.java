@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api")
@@ -47,6 +48,7 @@ public class PhotoController {
     }
 
     // 上傳照片
+
     @PostMapping(
             value = "/trips/{tripId}/photos",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -55,12 +57,19 @@ public class PhotoController {
             @PathVariable Long tripId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "caption", required = false) String caption,
+            @RequestParam(value = "folderId", required = false) Long folderId,
             Authentication authentication
     ) {
         User user = getCurrentUser(authentication);
 
         try {
-            return photoService.uploadPhoto(tripId, file, caption, user);
+            return photoService.uploadPhoto(
+                    tripId,
+                    file,
+                    caption,
+                    folderId,
+                    user
+            );
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -68,6 +77,7 @@ public class PhotoController {
             );
         }
     }
+
 
     // 查詢指定旅程的照片
     @GetMapping("/trips/{tripId}/photos")
@@ -87,6 +97,24 @@ public class PhotoController {
         User user = getCurrentUser(authentication);
         return photoService.getMyPhotos(user);
     }
+
+
+    // 移動照片至指定資料夾或未分類
+    @PutMapping("/photos/{photoId}/folder")
+    public PhotoResponse movePhoto(
+            @PathVariable Long photoId,
+            @RequestBody Map<String, Long> request,
+            Authentication authentication
+    ) {
+        User user = getCurrentUser(authentication);
+
+        return photoService.movePhoto(
+                photoId,
+                request.get("folderId"),
+                user
+        );
+    }
+
 
     // 刪除照片
     @DeleteMapping("/photos/{photoId}")
