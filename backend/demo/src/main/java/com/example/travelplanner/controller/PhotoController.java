@@ -116,6 +116,24 @@ public class PhotoController {
     }
 
 
+    // 修改照片顯示名稱（Caption）
+    @PutMapping("/photos/{photoId}/caption")
+    public PhotoResponse updatePhotoCaption(
+            @PathVariable Long photoId,
+            @RequestBody Map<String, String> request,
+            Authentication authentication
+    ) {
+        User user = getCurrentUser(authentication);
+
+        return photoService.updatePhotoCaption(
+                photoId,
+                request.get("caption"),
+                user
+        );
+    }
+
+
+
     // 刪除照片
     @DeleteMapping("/photos/{photoId}")
     public ResponseEntity<Void> deletePhoto(

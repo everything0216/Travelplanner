@@ -154,6 +154,33 @@ public class PhotoService {
     }
 
 
+    // 修改照片顯示名稱（Caption）
+    @Transactional
+    public PhotoResponse updatePhotoCaption(
+            Long photoId,
+            String caption,
+            User user
+    ) {
+        Photo photo = photoRepository.findById(photoId)
+                .orElseThrow(() ->
+                        new RuntimeException("Photo not found.")
+                );
+
+        // 確認使用者有權限修改這張照片
+        tripRepository.findAccessibleTrip(
+                photo.getTrip().getId(),
+                user
+        ).orElseThrow(() ->
+                new RuntimeException("Access denied.")
+        );
+
+        photo.setCaption(caption);
+
+        return toResponse(photo);
+    }
+
+
+
     // 刪除照片
     @Transactional
     public void deletePhoto(Long photoId, User user) {
