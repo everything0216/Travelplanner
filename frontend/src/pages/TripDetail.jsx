@@ -29,6 +29,7 @@ import {
   renamePhotoFolder,
   deletePhotoFolder,
   movePhotoToFolder,
+  updatePhotoCaption,
 } from "../services/api";
 import "../styles/TripDetail.css";
 
@@ -74,6 +75,8 @@ function TripDetail() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoUrls, setPhotoUrls] = useState({});
+  const [editingPhotoId, setEditingPhotoId] = useState(null);
+  const [editingCaption, setEditingCaption] = useState("");
 
   // Photo Folders
   const [photoFolders, setPhotoFolders] = useState([]);
@@ -81,6 +84,18 @@ function TripDetail() {
   const [showFolderForm, setShowFolderForm] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [editingFolderId, setEditingFolderId] = useState(null);
+  const [toast, setToast] = useState("");
+
+
+  useEffect(() => {
+    if (!toast) return;
+
+    const timer = setTimeout(() => {
+      setToast("");
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   
 
@@ -122,6 +137,23 @@ function TripDetail() {
     ? photo.folderId == null
     : photo.folderId === selectedFolderId
   );
+
+  const currentFolderName =
+  selectedFolderId === null
+    ? "Uncategorized"
+    : photoFolders.find(
+        (folder) => folder.id === selectedFolderId
+      )?.name || "Photo Gallery";
+
+
+  const getFolderPhotoCount = (folderId) => {
+    return photos.filter((photo) =>
+      folderId === null
+        ? photo.folderId == null
+        : photo.folderId === folderId
+    ).length;
+  };
+
 
   // Dashboard statistics
 
@@ -339,11 +371,12 @@ async function handleDeleteMemo(memoId) {
   }
 }
 
-  async function handlePhotoUpload(event) {
+  
+async function handlePhotoUpload(event) {
   event.preventDefault();
 
   if (!selectedFile) {
-    alert("Please select a photo first.");
+    setToast("Please select a photo first.");
     return;
   }
 
@@ -365,20 +398,21 @@ async function handleDeleteMemo(memoId) {
     // Reset file input
     event.target.reset();
 
-    alert("Photo uploaded successfully!");
+    setToast("Photo uploaded successfully!");
   } catch (error) {
     console.error("Error uploading photo:", error);
-    alert(`Photo upload failed: ${error.message}`);
+    setToast(`Photo upload failed: ${error.message}`);
   } finally {
     setUploadingPhoto(false);
   }
 }
 
+
 async function handleCreateFolder() {
   const name = folderName.trim();
 
   if (!name) {
-    alert("Please enter a folder name.");
+    setToast("Please enter a folder name.");
     return;
   }
 
@@ -391,12 +425,14 @@ async function handleCreateFolder() {
     setFolderName("");
     setShowFolderForm(false);
 
-    alert("Folder created successfully!");
+    setToast("Folder created successfully!");
   } catch (error) {
     console.error("Error creating folder:", error);
-    alert(`Failed to create folder: ${error.message}`);
+    setToast(`Failed to create folder: ${error.message}`);
   }
 }
+
+
 
 async function handleRenameFolder(folderId) {
   const folder = photoFolders.find(
@@ -410,7 +446,12 @@ async function handleRenameFolder(folderId) {
     folder.name
   );
 
-  if (newName === null || !newName.trim()) return;
+  if (newName === null) return;
+
+  if (!newName.trim()) {
+    setToast("Folder name cannot be empty.");
+    return;
+  }
 
   try {
     await renamePhotoFolder(
@@ -422,12 +463,13 @@ async function handleRenameFolder(folderId) {
     const data = await getPhotoFolders(tripId);
     setPhotoFolders(data);
 
-    alert("Folder renamed successfully!");
+    setToast("Folder renamed successfully!");
   } catch (error) {
     console.error("Error renaming folder:", error);
-    alert(`Failed to rename folder: ${error.message}`);
+    setToast(`Failed to rename folder: ${error.message}`);
   }
 }
+
 
 async function handleDeletePhoto(photoId) {
   const confirmed = window.confirm(
@@ -449,6 +491,7 @@ async function handleDeletePhoto(photoId) {
   }
 }
 
+
 async function handleDeleteFolder(folderId) {
   const confirmed = window.confirm(
     "Are you sure you want to delete this folder? Photos inside will be moved to Uncategorized."
@@ -462,32 +505,68 @@ async function handleDeleteFolder(folderId) {
     const data = await getPhotoFolders(tripId);
     setPhotoFolders(data);
 
-    // 如果刪除的是目前選擇的資料夾，切回未分類
     if (selectedFolderId === folderId) {
       setSelectedFolderId(null);
     }
 
     await loadPhotos();
 
-    alert("Folder deleted successfully!");
+    setToast("Folder deleted successfully!");
   } catch (error) {
     console.error("Error deleting folder:", error);
-    alert(`Failed to delete folder: ${error.message}`);
+    setToast(`Failed to delete folder: ${error.message}`);
   }
 }
+
+
 
 async function handleMovePhoto(photoId, folderId) {
   try {
     await movePhotoToFolder(photoId, folderId);
-
     await loadPhotos();
 
-    alert("Photo moved successfully!");
+    setToast("Photo moved successfully!");
   } catch (error) {
     console.error("Error moving photo:", error);
-    alert(`Failed to move photo: ${error.message}`);
+    setToast(`Failed to move photo: ${error.message}`);
   }
 }
+
+
+function handleEditCaption(photo) {
+  setEditingPhotoId(photo.id);
+  setEditingCaption(photo.caption || "");
+}
+
+async function handleSaveCaption(photoId) {
+  try {
+    const updatedPhoto = await updatePhotoCaption(
+      photoId,
+      editingCaption.trim()
+    );
+
+    // 更新照片列表
+    setPhotos((prev) =>
+      prev.map((photo) =>
+        photo.id === photoId ? updatedPhoto : photo
+      )
+    );
+
+    // 如果目前正在 Lightbox 查看這張照片，也同步更新
+    setSelectedPhoto((prev) =>
+      prev?.id === photoId ? updatedPhoto : prev
+    );
+
+    setEditingPhotoId(null);
+    setEditingCaption("");
+    setToast("Photo name updated successfully!");
+  } catch (error) {
+    console.error("Error updating photo caption:", error);
+    setToast(`Failed to update photo name: ${error.message}`);
+  }
+}
+
+
 
   async function loadFlights() {
     try {
@@ -2121,6 +2200,12 @@ const selectedItineraries = itineraries
 </section>
 )}
 
+{toast && (
+  <div className="photo-toast">
+    {toast}
+  </div>
+)}
+
 {activeSection === "photos" && (
   <section className="photos-section">
     <div className="section-header">
@@ -2170,6 +2255,7 @@ const selectedItineraries = itineraries
   )}
 
   <div className="photo-folder-list">
+    
     <button
       type="button"
       className={`photo-folder-item ${
@@ -2177,8 +2263,12 @@ const selectedItineraries = itineraries
       }`}
       onClick={() => setSelectedFolderId(null)}
     >
-      📂 Uncategorized
+      <span>📂 Uncategorized</span>
+      <span className="folder-photo-count">
+        {getFolderPhotoCount(null)}
+      </span>
     </button>
+
 
     {photoFolders.map((folder) => (
       <div className="photo-folder-item-wrapper" key={folder.id}>
@@ -2189,7 +2279,10 @@ const selectedItineraries = itineraries
           }`}
           onClick={() => setSelectedFolderId(folder.id)}
         >
-          📁 {folder.name}
+          <span>📁 {folder.name}</span>
+          <span className="folder-photo-count">
+            {getFolderPhotoCount(folder.id)}
+          </span>
         </button>
 
         <button
@@ -2269,7 +2362,13 @@ const selectedItineraries = itineraries
 
     {/* Photo Gallery */}
     <div className="photo-gallery">
-      <h3>Your Photos</h3>
+      <h3>
+        {currentFolderName}
+        <span className="gallery-photo-count">
+          {filteredPhotos.length}
+        </span>
+      </h3>
+
 
       {filteredPhotos.length === 0 ? (
         <p className="empty-photos">
@@ -2277,7 +2376,7 @@ const selectedItineraries = itineraries
         </p>
       ) : (
         <div className="photo-grid">
-    {filteredPhotos.map((photo) => (
+      {filteredPhotos.map((photo) => (
             <div className="photo-card" key={photo.id}>
               {photoUrls[photo.id] && (
                 <img
@@ -2288,8 +2387,67 @@ const selectedItineraries = itineraries
                 />
               )}
 
-              <div className="photo-card-info">
-                <p>{photo.caption || "Untitled photo"}</p>
+              
+            <div className="photo-card-info">
+              {editingPhotoId === photo.id ? (
+                <div className="photo-caption-edit">
+                  <input
+                    type="text"
+                    value={editingCaption}
+                    onChange={(event) => setEditingCaption(event.target.value)}
+                    placeholder="Enter photo name"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => handleSaveCaption(photo.id)}
+                  >
+                    Save
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingPhotoId(null);
+                      setEditingCaption("");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <div className="photo-caption-display">
+                  <p>{photo.caption || "Untitled photo"}</p>
+                  <button
+                    type="button"
+                    onClick={() => handleEditCaption(photo)}
+                  >
+                    Edit
+                  </button>
+                </div>
+              )}
+
+              <div className="photo-card-actions">
+                <select
+                  value={photo.folderId ?? ""}
+                  onChange={(event) => {
+                    const folderId =
+                      event.target.value === ""
+                        ? null
+                        : Number(event.target.value);
+
+                    handleMovePhoto(photo.id, folderId);
+                  }}
+                  aria-label="Move photo to folder"
+                >
+                  <option value="">Uncategorized</option>
+
+                  {photoFolders.map((folder) => (
+                    <option key={folder.id} value={folder.id}>
+                      {folder.name}
+                    </option>
+                  ))}
+                </select>
 
                 <button
                   type="button"
@@ -2299,6 +2457,8 @@ const selectedItineraries = itineraries
                   Delete
                 </button>
               </div>
+            </div>
+
             </div>
           ))}
         </div>

@@ -403,6 +403,22 @@ export async function deletePhotoFolder(tripId, folderId) {
 export async function movePhotoToFolder(photoId, folderId) {
   return request(`${API_BASE_URL}/photos/${photoId}/folder`, {
     method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify({ folderId }),
   });
 }
+
+
+export async function updatePhotoCaption(photoId, caption) {
+  return request(`${API_BASE_URL}/photos/${photoId}/caption`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ caption }),
+  });
+}
+
+
