@@ -24,6 +24,10 @@ public class User {
 
     private String location;
 
+    @Lob
+    @Column(name = "avatar")
+    private byte[] avatar;
+
     public User() {
     }
 
@@ -75,5 +79,13 @@ public class User {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public byte[] getAvatar() {
+        return avatar;
+    }
+
+    public void setAvatar(byte[] avatar) {
+        this.avatar = avatar;
     }
 }

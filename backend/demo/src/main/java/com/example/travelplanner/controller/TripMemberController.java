@@ -5,6 +5,7 @@ import com.example.travelplanner.service.TripMemberService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.example.travelplanner.dto.TripMemberResponse;
 
 import java.util.List;
 
@@ -36,7 +37,7 @@ public class TripMemberController {
 
     // 查詢成員
     @GetMapping
-    public List<TripMember> getMembers(
+    public List<TripMemberResponse> getMembers(
             @PathVariable Long tripId,
             Authentication authentication) {
 

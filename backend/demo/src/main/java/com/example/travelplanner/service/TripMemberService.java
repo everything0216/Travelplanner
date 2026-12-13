@@ -6,6 +6,8 @@ import com.example.travelplanner.entity.User;
 import com.example.travelplanner.repository.TripMemberRepository;
 import com.example.travelplanner.repository.TripRepository;
 import com.example.travelplanner.repository.UserRepository;
+import com.example.travelplanner.dto.TripMemberResponse;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
@@ -85,7 +87,7 @@ public class TripMemberService {
     }
 
     // 查詢旅行成員
-    public List<TripMember> getMembersByTripId(
+    public List<TripMemberResponse> getMembersByTripId(
             Long tripId,
             String currentUserEmail) {
 
@@ -98,17 +100,13 @@ public class TripMemberService {
                 .orElseThrow(() ->
                         new RuntimeException("User not found"));
 
-        // 只有 Owner 或 Member 可以查看
         boolean isOwner =
                 trip.getOwner().getId()
                         .equals(currentUser.getId());
 
         boolean isMember =
                 tripMemberRepository
-                        .findByTripIdAndUser(
-                                tripId,
-                                currentUser
-                        )
+                        .findByTripIdAndUser(tripId, currentUser)
                         .isPresent();
 
         if (!isOwner && !isMember) {
@@ -117,7 +115,30 @@ public class TripMemberService {
             );
         }
 
-        return tripMemberRepository.findByTripId(tripId);
+        return tripMemberRepository.findByTripId(tripId)
+                .stream()
+                .map(member -> {
+                    User user = member.getUser();
+
+                    String avatarUrl = null;
+
+                    if (user != null &&
+                            user.getAvatar() != null &&
+                            user.getAvatar().length > 0) {
+
+                        avatarUrl = "/api/users/" +
+                                user.getId() + "/avatar";
+                    }
+
+                    return new TripMemberResponse(
+                            member.getId(),
+                            user != null ? user.getId() : null,
+                            member.getName(),
+                            member.getEmail(),
+                            avatarUrl
+                    );
+                })
+                .collect(Collectors.toList());
     }
 
     // 修改旅行成員
