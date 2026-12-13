@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
-import { getTrips } from "../services/api";
+import {
+  getTrips,
+  getMyAvatar
+} from "../services/api";
 import { Link, useNavigate } from "react-router-dom";
 import "../styles/Home.css";
 
 function Home() {
   const [trips, setTrips] = useState([]);
+  const [avatarUrl, setAvatarUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   
   const navigate = useNavigate();
 
@@ -24,6 +29,36 @@ function Home() {
 
   useEffect(() => {
     loadTrips();
+  }, []);
+
+  useEffect(() => {
+    let objectUrl = null;
+    let isMounted = true;
+
+    async function loadAvatar() {
+      try {
+        const blob = await getMyAvatar();
+        objectUrl = URL.createObjectURL(blob);
+
+        if (isMounted) {
+          setAvatarUrl(objectUrl);
+        }
+      } catch (error) {
+        console.log("No avatar found. Using default icon.");
+      }
+    }
+
+    if (token && user) {
+      loadAvatar();
+    }
+
+    return () => {
+      isMounted = false;
+
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
   }, []);
 
   async function loadTrips() {
@@ -60,18 +95,16 @@ function Home() {
                 </Link>
 
                 <Link to="/profile" className="home-nav-link profile-icon-link">
-                  <svg
-                    className="profile-person-icon"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M5 21a7 7 0 0 1 14 0" />
-                  </svg>
+                  <img
+                    className="home-profile-avatar"
+                    src={
+                      avatarUrl ||
+                      `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                        user.nickname || "Traveler"
+                      )}&background=526b58&color=fff&size=100`
+                    }
+                    alt="Profile Avatar"
+                  />
                   <span>My Profile</span>
                 </Link>
 
@@ -83,7 +116,7 @@ function Home() {
                 <button
                   type="button"
                   className="logout-button"
-                  onClick={handleLogout}
+                  onClick={() => setShowLogoutConfirm(true)}
                 >
                   Logout
                 </button>
@@ -285,6 +318,42 @@ function Home() {
           )}
 
         </section>
+        {showLogoutConfirm && (
+          <div className="logout-modal-overlay">
+            <div className="logout-modal">
+
+              <div className="logout-modal-icon">
+                ↗
+              </div>
+
+              <h2>Leaving so soon?</h2>
+
+              <p>
+                Are you sure you want to log out
+                of your account?
+              </p>
+
+              <div className="logout-modal-actions">
+                <button
+                  type="button"
+                  className="logout-cancel-btn"
+                  onClick={() => setShowLogoutConfirm(false)}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="logout-confirm-btn"
+                  onClick={handleLogout}
+                >
+                  Yes, Logout
+                </button>
+              </div>
+
+            </div>
+          </div>
+        )}
 
       </div>
     </div>

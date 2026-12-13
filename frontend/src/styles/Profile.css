@@ -634,3 +634,58 @@
   height: 18px;
   flex-shrink: 0;
 }
+
+/* Profile Avatar Upload */
+.profile-avatar-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-avatar {
+  width: 130px;
+  height: 130px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid #e5ecdf;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.avatar-upload-label {
+  padding: 8px 18px;
+  background: #edf3eb;
+  color: #526b58;
+  border: 1px solid #d5e1d3;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.avatar-upload-label:hover {
+  background: #526b58;
+  color: white;
+}
+
+.avatar-save-btn {
+  padding: 9px 20px;
+  background: #526b58;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.avatar-save-btn:hover {
+  background: #405644;
+}
+
+.avatar-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

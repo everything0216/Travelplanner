@@ -8,7 +8,9 @@ import {
   getMyTravelStats,
   getMyTravelHistory,
   getMyPhotos,
-  getPhotoImage
+  getPhotoImage,
+  uploadMyAvatar,
+  getMyAvatar
 } from "../services/api";
 
 function Profile() {
@@ -19,6 +21,9 @@ function Profile() {
     navigate("/login");
   }
   const [profile, setProfile] = useState(null);
+  const [avatarUrl, setAvatarUrl] = useState("");
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarLoading, setAvatarLoading] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [nickname, setNickname] = useState("");
   const [bio, setBio] = useState("");
@@ -29,36 +34,55 @@ function Profile() {
   const [photoUrls, setPhotoUrls] = useState({});
 
   useEffect(() => {
-    const loadProfile = async () => {
-        try {
-        const [
-          profileData,
-          statsData,
-          historyData,
-          photosData
-        ] = await Promise.all([
-          getMyProfile(),
-          getMyTravelStats(),
-          getMyTravelHistory(),
-          getMyPhotos()
-        ]);
+  const loadProfile = async () => {
+    try {
+      const [
+        profileData,
+        statsData,
+        historyData,
+        photosData
+      ] = await Promise.all([
+        getMyProfile(),
+        getMyTravelStats(),
+        getMyTravelHistory(),
+        getMyPhotos()
+      ]);
 
-        setProfile(profileData);
-        setStats(statsData);
-        setTravelHistory(historyData);
-        setPhotos(photosData);
+      setProfile(profileData);
+      setStats(statsData);
+      setTravelHistory(historyData);
+      setPhotos(photosData);
 
-        setNickname(profileData.nickname || "");
-        setBio(profileData.bio || "");
-        setLocation(profileData.location || "");
+      setNickname(profileData.nickname || "");
+      setBio(profileData.bio || "");
+      setLocation(profileData.location || "");
 
-        } catch (error) {
-        console.error("Failed to load profile:", error);
-        }
-    };
+      // Load saved avatar
+      try {
+        const avatarBlob = await getMyAvatar();
+        const avatarUrl = URL.createObjectURL(avatarBlob);
+        setAvatarUrl(avatarUrl);
+      } catch (error) {
+        console.log("No avatar found. Using default avatar.");
+        setAvatarUrl("");
+      }
 
-    loadProfile();
-  }, []);
+    } catch (error) {
+      console.error("Failed to load profile:", error);
+    }
+  };
+
+  loadProfile();
+
+  return () => {
+    setAvatarUrl((previousUrl) => {
+      if (previousUrl) {
+        URL.revokeObjectURL(previousUrl);
+      }
+      return previousUrl;
+    });
+  };
+}, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -127,6 +151,53 @@ function Profile() {
     }
   };
 
+  // Select avatar image
+const handleAvatarChange = (event) => {
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("Please select an image file.");
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Image size cannot exceed 5MB.");
+    return;
+  }
+
+  if (avatarUrl) {
+    URL.revokeObjectURL(avatarUrl);
+  }
+
+  const previewUrl = URL.createObjectURL(file);
+
+  setAvatarFile(file);
+  setAvatarUrl(previewUrl);
+};
+
+// Upload avatar
+const handleAvatarUpload = async () => {
+  if (!avatarFile) return;
+
+  try {
+    setAvatarLoading(true);
+
+    await uploadMyAvatar(avatarFile);
+
+    setAvatarFile(null);
+
+    alert("Avatar uploaded successfully!");
+
+  } catch (error) {
+    console.error("Failed to upload avatar:", error);
+    alert("Failed to upload avatar. Please try again.");
+  } finally {
+    setAvatarLoading(false);
+  }
+};
+
   if (!profile) {
     return <div>Loading profile...</div>;
   }
@@ -182,11 +253,39 @@ return (
       <div className="profile-cover"></div>
 
       <div className="profile-header">
-        <img
-          className="profile-avatar"
-          src="https://ui-avatars.com/api/?name=Traveler&background=526b58&color=fff&size=200"
-          alt="Profile Avatar"
-        />
+        <div className="profile-avatar-wrapper">
+          <img
+            className="profile-avatar"
+            src={
+              avatarUrl ||
+              `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                profile?.nickname || "Traveler"
+              )}&background=526b58&color=fff&size=200`
+            }
+            alt="Profile Avatar"
+          />
+
+          <label className="avatar-upload-label">
+            Change Photo
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarChange}
+              hidden
+            />
+          </label>
+
+          {avatarFile && (
+            <button
+              type="button"
+              onClick={handleAvatarUpload}
+              disabled={avatarLoading}
+              className="avatar-save-btn"
+            >
+              {avatarLoading ? "Uploading..." : "Upload Avatar"}
+            </button>
+          )}
+        </div>
 
         <div className="profile-info">
 

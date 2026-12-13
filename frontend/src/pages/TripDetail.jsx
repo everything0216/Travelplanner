@@ -30,6 +30,7 @@ import {
   deletePhotoFolder,
   movePhotoToFolder,
   updatePhotoCaption,
+  getUserAvatar,
 } from "../services/api";
 import "../styles/TripDetail.css";
 
@@ -77,6 +78,7 @@ function TripDetail() {
   const [photoUrls, setPhotoUrls] = useState({});
   const [editingPhotoId, setEditingPhotoId] = useState(null);
   const [editingCaption, setEditingCaption] = useState("");
+  const [savingCaption, setSavingCaption] = useState(false);
 
   // Photo Folders
   const [photoFolders, setPhotoFolders] = useState([]);
@@ -270,13 +272,41 @@ useEffect(() => {
   }
 
   async function loadMembers() {
-    try {
-      const data = await getMembers(tripId);
-      setMembers(data);
-    } catch (error) {
-      console.error(error);
-    }
+  try {
+    const data = await getMembers(tripId);
+
+    const membersWithAvatars = await Promise.all(
+      data.map(async (member) => {
+        if (!member.userId || !member.avatarUrl) {
+          return {
+            ...member,
+            avatarSrc: "",
+          };
+        }
+
+        try {
+          const blob = await getUserAvatar(member.userId);
+
+          return {
+            ...member,
+            avatarSrc: URL.createObjectURL(blob),
+          };
+        } catch (error) {
+          console.log(`No avatar found for ${member.name}`);
+
+          return {
+            ...member,
+            avatarSrc: "",
+          };
+        }
+      })
+    );
+
+    setMembers(membersWithAvatars);
+  } catch (error) {
+    console.error("Failed to load members:", error);
   }
+}
 
   async function loadMemos() {
   try {
@@ -538,21 +568,33 @@ function handleEditCaption(photo) {
   setEditingCaption(photo.caption || "");
 }
 
+
 async function handleSaveCaption(photoId) {
+  const caption = editingCaption.trim();
+
+  // 檢查是否為空白
+  if (!caption) {
+    setToast("Photo name cannot be empty!");
+    return;
+  }
+
+  // 避免重複儲存
+  if (savingCaption) return;
+
   try {
+    setSavingCaption(true);
+
     const updatedPhoto = await updatePhotoCaption(
       photoId,
-      editingCaption.trim()
+      caption
     );
 
-    // 更新照片列表
     setPhotos((prev) =>
       prev.map((photo) =>
         photo.id === photoId ? updatedPhoto : photo
       )
     );
 
-    // 如果目前正在 Lightbox 查看這張照片，也同步更新
     setSelectedPhoto((prev) =>
       prev?.id === photoId ? updatedPhoto : prev
     );
@@ -563,8 +605,11 @@ async function handleSaveCaption(photoId) {
   } catch (error) {
     console.error("Error updating photo caption:", error);
     setToast(`Failed to update photo name: ${error.message}`);
+  } finally {
+    setSavingCaption(false);
   }
 }
+
 
 
 
@@ -616,29 +661,30 @@ async function handleSaveCaption(photoId) {
     }
   }
 
-  const handleDeleteMember = async (memberId) => {
-  const confirmed = window.confirm(
-    "Are you sure you want to remove this member?"
-  );
+  const [showDeleteMemberModal, setShowDeleteMemberModal] = useState(false);
+const [selectedMember, setSelectedMember] = useState(null);
 
-  if (!confirmed) {
-    return;
-  }
+const handleDeleteMember = (member) => {
+  setSelectedMember(member);
+  setShowDeleteMemberModal(true);
+};
+
+const confirmDeleteMember = async () => {
+  if (!selectedMember) return;
 
   try {
-    await deleteMember(tripId, memberId);
+    await deleteMember(tripId, selectedMember.id);
 
     setMembers((prevMembers) =>
       prevMembers.filter(
-        (member) => member.id !== memberId
+        (member) => member.id !== selectedMember.id
       )
     );
-  } catch (error) {
-    console.error(
-      "Failed to delete member:",
-      error
-    );
 
+    setShowDeleteMemberModal(false);
+    setSelectedMember(null);
+  } catch (error) {
+    console.error("Failed to delete member:", error);
     alert("Failed to remove member.");
   }
 };
@@ -979,14 +1025,14 @@ const selectedItineraries = itineraries
           className={activeSection === "overview" ? "active" : ""}
           onClick={() => setActiveSection("overview")}
         >
-          📊 Overview
+          Overview
         </button>
 
         <button
           className={activeSection === "members" ? "active" : ""}
           onClick={() => setActiveSection("members")}
         >
-          👥 Members
+          Members
         </button>
 
         <button
@@ -1001,14 +1047,14 @@ const selectedItineraries = itineraries
           className={activeSection === "flights" ? "active" : ""}
           onClick={() => setActiveSection("flights")}
         >
-          ✈️ Flights
+          Flights
         </button>
 
         <button
           className={activeSection === "itinerary" ? "active" : ""}
           onClick={() => setActiveSection("itinerary")}
         >
-          🗓️ Itinerary
+          Itinerary
         </button>
 
         
@@ -1016,21 +1062,21 @@ const selectedItineraries = itineraries
           className={activeSection === "expenses" ? "active" : ""}
           onClick={() => setActiveSection("expenses")}
         >
-          💰 Expenses
+          Expenses
         </button>
 
         <button
           className={activeSection === "settlement" ? "active" : ""}
           onClick={() => setActiveSection("settlement")}
         >
-          💸 Settlement
+          Settlement
         </button>
 
         <button
           className={activeSection === "photos" ? "active" : ""}
           onClick={() => setActiveSection("photos")}
         >
-          📸 Photos
+          Photos
         </button>
 
       </div>
@@ -1040,7 +1086,7 @@ const selectedItineraries = itineraries
   <section className="section overview-section">
     <div className="section-header">
       <div>
-        <h2>📊 Trip Overview</h2>
+        <h2>Trip Overview</h2>
         <p className="section-description">
           Your trip at a glance
         </p>
@@ -1215,105 +1261,174 @@ const selectedItineraries = itineraries
   </section>
 )}
 
-      {/* Members */}
-      {activeSection === "members" && (
-  <section className="section">
+      
+{/* Members */}
+{activeSection === "members" && (
+  <section className="section members-section">
 
-        <div className="section-header">
-          <div>
-            <h2>👥 Members</h2>
-            <p className="section-description">
-              People joining this trip
-            </p>
+    <div className="section-header">
+      <div>
+        <span className="members-eyebrow">TRAVEL TEAM</span>
+        <h2>Members</h2>
+        <p className="section-description">
+          Manage the people joining this trip.
+        </p>
+      </div>
+
+      <span className="members-count">
+        {members.length} {members.length === 1 ? "Member" : "Members"}
+      </span>
+    </div>
+
+    {/* Member List */}
+    {members.length === 0 ? (
+      <div className="members-empty">
+        <div className="members-empty-icon">👥</div>
+        <h3>No members yet</h3>
+        <p>Invite your friends and plan this adventure together.</p>
+      </div>
+    ) : (
+      <div className="member-list">
+        {members.map((member) => (
+          <div className="member-card" key={member.id}>
+
+            <div className="member-avatar">
+              {member.avatarSrc ? (
+                <img
+                  src={member.avatarSrc}
+                  alt={`${member.name}'s avatar`}
+                  className="member-avatar-image"
+                />
+              ) : (
+                member.name.charAt(0).toUpperCase()
+              )}
+            </div>
+
+            <div className="member-info">
+              <div className="member-name">
+                {member.name}
+              </div>
+
+              <div className="member-email">
+                {member.email}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="remove-member-button"
+              onClick={() => handleDeleteMember(member)}
+              title={`Remove ${member.name}`}
+              aria-label={`Remove ${member.name}`}
+            >
+              ×
+            </button>
+
           </div>
+        ))}  
+      </div>
+    )}
+    {showDeleteMemberModal && (
+  <div
+    className="member-delete-overlay"
+    onClick={() => {
+      setShowDeleteMemberModal(false);
+      setSelectedMember(null);
+    }}
+  >
+    <div
+      className="member-delete-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="member-delete-icon">
+        !
+      </div>
+
+      <h3>Remove Member?</h3>
+
+      <p>
+        Are you sure you want to remove{" "}
+        <strong>{selectedMember?.name}</strong> from this trip?
+      </p>
+
+      <div className="member-delete-actions">
+        <button
+          type="button"
+          className="member-delete-cancel"
+          onClick={() => {
+            setShowDeleteMemberModal(false);
+            setSelectedMember(null);
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          className="member-delete-confirm"
+          onClick={confirmDeleteMember}
+        >
+          Remove Member
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
+    {/* Add Member */}
+    <form
+      className="form add-member-form"
+      onSubmit={handleAddMember}
+    >
+      <div className="add-member-heading">
+        <div className="add-member-icon">＋</div>
+        <div>
+          <h3>Add a Member</h3>
+          <p>Invite someone to join your trip.</p>
+        </div>
+      </div>
+
+      <div className="form-row">
+
+        <div className="form-group">
+          <label>Name</label>
+          <input
+            type="text"
+            placeholder="e.g. Alice"
+            value={memberName}
+            onChange={(event) =>
+              setMemberName(event.target.value)
+            }
+            required
+          />
         </div>
 
-        {members.length === 0 ? (
-          <p className="empty-message">
-            No members yet.
-          </p>
-        ) : (
-          <div className="member-list">
-            {members.map((member) => (
-              <div
-                className="member-card"
-                key={member.id}
-              >
-                <div className="member-avatar">
-                  {member.name.charAt(0).toUpperCase()}
-                </div>
+        <div className="form-group">
+          <label>Email Address</label>
+          <input
+            type="email"
+            placeholder="e.g. alice@gmail.com"
+            value={memberEmail}
+            onChange={(event) =>
+              setMemberEmail(event.target.value)
+            }
+            required
+          />
+        </div>
 
-                <div>
-                  <div className="member-name">
-                    {member.name}
-                  </div>
+      </div>
 
-                  <div className="member-email">
-                    {member.email}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="remove-member-button"
-                  onClick={() => handleDeleteMember(member.id)}
-                  title={`Remove ${member.name}`}
-                >
-                  −
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+      <button
+        type="submit"
+        className="primary-button add-member-submit"
+      >
+        ＋ Add Member
+      </button>
+    </form>
 
-        {/* Add Member */}
-        <form
-          className="form"
-          onSubmit={handleAddMember}
-        >
-          <h3>Add Member</h3>
+  </section>
+)}
 
-          <div className="form-row">
-
-            <div className="form-group">
-              <label>Name</label>
-
-              <input
-                type="text"
-                placeholder="e.g. Alice"
-                value={memberName}
-                onChange={(event) =>
-                  setMemberName(event.target.value)
-                }
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Email</label>
-
-              <input
-                type="email"
-                placeholder="e.g. alice@gmail.com"
-                value={memberEmail}
-                onChange={(event) =>
-                  setMemberEmail(event.target.value)
-                }
-                required
-              />
-            </div>
-
-          </div>
-
-          <button
-            type="submit"
-            className="primary-button"
-          >
-            ＋ Add Member
-          </button>
-        </form>
-
-      </section>
-      )}
 
       
 {activeSection === "memos" && (
@@ -2398,12 +2513,15 @@ const selectedItineraries = itineraries
                     placeholder="Enter photo name"
                   />
 
+                  
                   <button
                     type="button"
                     onClick={() => handleSaveCaption(photo.id)}
+                    disabled={savingCaption}
                   >
-                    Save
+                    {savingCaption ? "Saving..." : "Save"}
                   </button>
+
 
                   <button
                     type="button"
@@ -2411,6 +2529,7 @@ const selectedItineraries = itineraries
                       setEditingPhotoId(null);
                       setEditingCaption("");
                     }}
+                    disabled={savingCaption}
                   >
                     Cancel
                   </button>

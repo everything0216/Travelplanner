@@ -24,9 +24,13 @@ async function request(url, options = {}) {
     return null;
   }
 
+  // Return image data as Blob
+  if (options.responseType === "blob") {
+    return response.blob();
+  }
+
   return response.json();
 }
-
 
 // =========================
 // Trips
@@ -66,6 +70,30 @@ export async function updateMyProfile(profile) {
       body: JSON.stringify(profile),
     }
   );
+}
+
+// Upload profile avatar
+export async function uploadMyAvatar(file) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return request(`${API_BASE_URL}/users/me/avatar`, {
+    method: "POST",
+    body: formData,
+  });
+}
+
+// Get profile avatar
+export async function getMyAvatar() {
+  return request(`${API_BASE_URL}/users/me/avatar`, {
+    responseType: "blob",
+  });
+}
+
+export async function getUserAvatar(userId) {
+  return request(`${API_BASE_URL}/users/${userId}/avatar`, {
+    responseType: "blob",
+  });
 }
 
 
