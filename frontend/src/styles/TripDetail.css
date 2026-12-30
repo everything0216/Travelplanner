@@ -66,6 +66,7 @@
   color: white;
 }
 
+
 /* =========================
    Trip Header
 ========================= */
@@ -127,6 +128,55 @@
   margin: 0;
   color: #999;
   font-size: 14px;
+}
+
+/* Overview Link Buttons */
+.overview-link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 20px;
+
+  background-color: #405744 !important;
+  color: #ffffff !important;
+
+  border: 1px solid #405744;
+  border-radius: 9px;
+
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+
+  cursor: pointer;
+  opacity: 1;
+  visibility: visible;
+  transition: all 0.25s ease;
+}
+
+.overview-link-button span {
+  font-size: 16px;
+  transition: transform 0.25s ease;
+}
+
+.overview-link-button:hover {
+  background: #405744;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 12px rgba(64, 87, 68, 0.18);
+}
+
+.overview-link-button:hover span {
+  transform: translateX(3px);
+}
+
+.overview-link-button:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.overview-link-button:focus-visible {
+  outline: 3px solid rgba(82, 107, 88, 0.3);
+  outline-offset: 3px;
 }
 
 /* =========================
@@ -734,77 +784,130 @@
 ========================= */
 
 .itinerary-list {
-  margin-top: 30px;
+  margin-top: 24px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .itinerary-card {
-  display: grid;
-  grid-template-columns: 80px 1fr auto;
-  align-items: center;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
   gap: 20px;
-  padding: 20px;
-  border: 1px solid #eeeeee;
+  padding: 20px 24px;
+  border: 1px solid #e8ebe5;
   border-radius: 14px;
-  background: #fafafa;
-  transition: 0.2s;
+  background: #fff;
+  transition: all 0.2s ease;
 }
 
 .itinerary-card:hover {
-  background: #f7f7f7;
-  border-color: #dddddd;
+  border-color: #cbd8ca;
+  box-shadow: 0 4px 14px rgba(50, 70, 50, 0.05);
   transform: translateY(-1px);
 }
 
-.itinerary-time {
-  font-size: 17px;
-  font-weight: 700;
-  color: #333;
+.itinerary-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
 }
 
-.itinerary-content {
-  min-width: 0;
+/* Time */
+.itinerary-time {
+  display: inline-block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #edf2eb;
+  color: #526b58;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
 }
+
+.itinerary-timeline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+}
+
+
+.itinerary-timeline-line {
+  width: 1px;
+  flex: 1;
+  min-height: 45px;
+  margin-top: 12px;
+  background: #dce5da;
+}
+
+
+
 
 .itinerary-location {
+  margin: 0;
+  color: #34483a;
   font-size: 17px;
-  font-weight: 600;
-  color: #333;
-  margin-bottom: 5px;
-}
-
-.itinerary-date {
-  color: #999;
-  font-size: 13px;
-  margin-bottom: 8px;
-}
-
-.itinerary-note {
-  color: #777;
-  font-size: 14px;
-  margin-bottom: 8px;
-}
-
-.maps-link {
-  display: inline-block;
-  color: #555;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.maps-link:hover {
-  color: #111;
-  text-decoration: underline;
+  font-weight: 650;
 }
 
 .itinerary-cost {
   flex-shrink: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: #333;
+  color: #526b58;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.maps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  color: #718b73;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.maps-link:hover {
+  color: #405746;
+}
+
+/* Actions */
+.itinerary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.itinerary-actions button {
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.itinerary-actions .edit-button {
+  background: #f1f5ef;
+  border: 1px solid #e1e9df;
+  color: #526b58;
+}
+
+.itinerary-actions .edit-button:hover {
+  background: #e5ede2;
+}
+
+.itinerary-actions .delete-button {
+  background: #fff7f5;
+  border: 1px solid #f0e3df;
+  color: #b4776c;
+}
+
+.itinerary-actions .delete-button:hover {
+  background: #f9eae6;
 }
 
 .section-header {
@@ -874,10 +977,6 @@
   margin-bottom: 20px;
 }
 
-.itinerary-card {
-  position: relative;
-}
-
 .itinerary-actions {
   display: flex;
   gap: 6px;
@@ -924,9 +1023,16 @@
 .flight-card-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   margin-bottom: 24px;
+}
+
+.flight-card-header > div:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .flight-segment {
@@ -936,6 +1042,9 @@
   color: #334155;
   font-size: 13px;
   font-weight: 600;
+  display: inline-flex;
+  align-self: flex-start;
+  text-align: left;
 }
 
 .flight-actions {
@@ -1015,6 +1124,297 @@
   padding: 32px;
   text-align: center;
   color: #6b7280;
+}
+
+
+
+/* ===== Journey Form ===== */
+
+.flight-form {
+  margin-bottom: 28px;
+  padding: 28px;
+  background: #fafaf6;
+  border: 1px solid #e5e9df;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(48, 68, 49, 0.05);
+}
+
+/* Journey basic information */
+.flight-form > .form-row:first-child {
+  padding: 20px;
+  margin-bottom: 24px;
+  background: #ffffff;
+  border: 1px solid #e7ebdf;
+  border-radius: 12px;
+}
+
+.flight-form .form-group label {
+  display: block;
+  margin-bottom: 8px;
+  color: #526b58;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.flight-form .form-group input,
+.flight-form .form-group select,
+.flight-form .form-group textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid #dfe5da;
+  border-radius: 8px;
+  background: #fff;
+  color: #35483a;
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.flight-form .form-group input:focus,
+.flight-form .form-group select:focus,
+.flight-form .form-group textarea:focus {
+  outline: none;
+  border-color: #78947c;
+  box-shadow: 0 0 0 3px rgba(120, 148, 124, 0.13);
+}
+
+.flight-form .form-group textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+/* Individual flight segment */
+.flight-segment-form {
+  padding: 22px;
+  margin-bottom: 18px;
+  background: #ffffff;
+  border: 1px solid #e2e9df;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(48, 68, 49, 0.04);
+}
+
+.flight-segment-form .flight-card-header {
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #edf0e9;
+}
+
+.flight-segment-form .flight-card-header h3 {
+  margin: 0;
+  color: #526b58;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.flight-segment-form .flight-card-header button {
+  padding: 7px 13px;
+  border: 1px solid #ead8d2;
+  border-radius: 7px;
+  background: #fff9f7;
+  color: #a45e50;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.flight-segment-form .flight-card-header button:hover {
+  background: #f8e9e4;
+}
+
+/* Form spacing */
+.flight-segment-form .form-row {
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.flight-segment-form .form-group {
+  margin-bottom: 14px;
+}
+
+/* Form action buttons */
+.flight-form-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 20px;
+  margin-top: 8px;
+  border-top: 1px solid #e5e9df;
+}
+
+.flight-form-actions button {
+  padding: 11px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.flight-form-actions .secondary-button {
+  border: 1px solid #78947c;
+  background: #ffffff;
+  color: #526b58;
+}
+
+.flight-form-actions .secondary-button:hover {
+  background: #edf2eb;
+}
+
+.flight-form-actions .primary-button {
+  border: 1px solid #526b58;
+  background: #526b58;
+  color: #ffffff;
+}
+
+.flight-form-actions .primary-button:hover {
+  background: #405744;
+  border-color: #405744;
+  transform: translateY(-1px);
+}
+
+.flight-card {
+  background: #FAFAF7;
+  border: 1px solid #E7E8E0;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 3px 10px rgba(45, 65, 48, 0.05);
+}
+
+.flight-card h3,
+.flight-card h4 {
+  color: #35483B;
+}
+
+.flight-route strong {
+  color: #35483B;
+}
+
+.flight-route-line {
+  color: #526b58;
+}
+
+.journey-type {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 20px;
+  background: #E8EDE6;
+  color: #526b58;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.journey-outbound .journey-type {
+  background: #E8EDE6;
+}
+
+.journey-return .journey-type {
+  background: #DDE6DC;
+}
+
+.journey-other .journey-type {
+  background: #F0F0E9;
+}
+
+/* Flight Journey Card */
+.flight-card {
+  background: #FAFAF7;
+  border: 1px solid #E5E8E0;
+  border-radius: 16px;
+  padding: 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 3px 12px rgba(50, 70, 53, 0.06);
+}
+
+/* Header */
+.flight-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.flight-card-header h3 {
+  color: #35483B;
+  font-size: 20px;
+  margin: 8px 0 0;
+}
+
+/* Journey Type */
+.flight-segment {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Outbound - 淺鼠尾草綠 */
+.journey-type-outbound {
+  background: #E8EEE5;
+  color: #526B58;
+  border: 1px solid #D2DDCE;
+}
+
+/* Return - 深森林綠 */
+.journey-type-return {
+  background: #526B58;
+  color: #FFFFFF;
+  border: 1px solid #526B58;
+}
+
+/* Other - 淡暖灰綠 */
+.journey-type-other {
+  background: #F0F0E9;
+  color: #727A65;
+  border: 1px solid #E3E4D9;
+}
+
+/* Individual Flight */
+.journey-flight-segment {
+  background: #FFFFFF;
+  border: 1px solid #ECEDE7;
+  border-radius: 12px;
+  padding: 18px;
+  margin-top: 12px;
+}
+
+.journey-flight-segment h4 {
+  color: #526B58;
+  margin: 0 0 16px;
+}
+
+/* Route */
+.flight-route strong {
+  color: #35483B;
+}
+
+.flight-route-line {
+  color: #526B58;
+}
+
+.flight-details {
+  color: #72796F;
+}
+
+.flight-details a {
+  color: #526B58;
+}
+
+.flight-route > div {
+  text-align: center;
+}
+
+.flight-route strong {
+  display: block;
+  text-align: center;
+}
+
+.flight-route p {
+  text-align: center;
 }
 
 
@@ -1903,4 +2303,434 @@
 .memo-delete-btn:hover {
   background: #fce8e6;
   border-color: #e8c1bd;
+}
+
+
+.trip-detail {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.trip-tabs {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.trip-tabs button {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.success-message {
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: #e8f1e9;
+  color: #526b58;
+  border: 1px solid #c8d9ca;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+/* Budget Edit Form */
+.budget-edit-form {
+  margin: 20px 0 24px;
+  padding: 22px 24px;
+  background: #f7f9f6;
+  border: 1px solid #e2e9e1;
+  border-radius: 14px;
+  max-width: 420px;
+}
+
+.budget-edit-form label {
+  display: block;
+  margin-bottom: 10px;
+  color: #526b58;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.budget-edit-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #d6dfd5;
+  border-radius: 9px;
+  background: #fff;
+  color: #34483a;
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.budget-edit-form input:focus {
+  border-color: #526b58;
+  box-shadow: 0 0 0 3px rgba(82, 107, 88, 0.12);
+}
+
+.budget-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.budget-edit-actions button {
+  padding: 9px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.budget-edit-actions button:first-child {
+  background: #526b58;
+  color: #fff;
+  border: 1px solid #526b58;
+}
+
+.budget-edit-actions button:first-child:hover {
+  background: #405746;
+}
+
+.budget-edit-actions button:last-child {
+  background: #fff;
+  color: #647467;
+  border: 1px solid #d6dfd5;
+}
+
+.budget-edit-actions button:last-child:hover {
+  background: #eef2ed;
+}
+
+
+.itinerary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+
+
+.itinerary-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.itinerary-location {
+  color: #34483a;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.itinerary-cost {
+  color: #526b58;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.itinerary-note {
+  margin-top: 8px;
+  margin-bottom: 0;
+  color: #858b83;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+.maps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: #718b73;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.maps-link:hover {
+  color: #405746;
+}
+
+.itinerary-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.itinerary-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.itinerary-actions .edit-button {
+  background: #f1f5ef;
+  border: 1px solid #e1e9df;
+  color: #526b58;
+}
+
+.itinerary-actions .edit-button:hover {
+  background: #e5ede2;
+}
+
+.itinerary-actions .delete-button {
+  background: #fff7f5;
+  border: 1px solid #f0e3df;
+  color: #b4776c;
+}
+
+.itinerary-actions .delete-button:hover {
+  background: #f9eae6;
+}
+
+
+/* =========================
+   AI Travel Assistant
+========================= */
+
+.ai-assistant-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 24px;
+  margin-bottom: 24px;
+  background: #f4f7f1;
+  border: 1px solid #e1e9dd;
+  border-radius: 14px;
+}
+
+.ai-assistant-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ai-assistant-icon {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e4ecdf;
+  border-radius: 12px;
+  font-size: 22px;
+}
+
+.ai-assistant-info h3 {
+  margin: 0 0 5px;
+  color: #405744;
+  font-size: 16px;
+}
+
+.ai-assistant-info p {
+  margin: 0;
+  color: #899489;
+  font-size: 13px;
+}
+
+.ai-generate-button {
+  padding: 11px 18px;
+  border: none;
+  border-radius: 9px;
+  background: #526b58;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.ai-generate-button:hover {
+  background: #405744;
+  transform: translateY(-1px);
+}
+
+.ai-generate-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.ai-form {
+  padding: 26px;
+  margin-bottom: 28px;
+  background: #fff;
+  border: 1px solid #e1e9dd;
+  border-radius: 14px;
+}
+
+.ai-form-header {
+  margin-bottom: 24px;
+}
+
+.ai-form-header h3 {
+  margin: 0 0 7px;
+  color: #405744;
+  font-size: 18px;
+}
+
+.ai-form-header p {
+  margin: 0;
+  color: #929a90;
+  font-size: 13px;
+}
+
+.ai-preference-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ai-preference-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border: 1px solid #e1e7de;
+  border-radius: 9px;
+  background: #fafbf9;
+  color: #657568;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.ai-preference-option.selected {
+  background: #edf3eb;
+  border-color: #91a88e;
+  color: #405744;
+}
+
+.ai-preference-option input {
+  accent-color: #526b58;
+}
+
+.ai-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid #dddddd;
+  border-radius: 10px;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.ai-error {
+  color: #b85c50;
+  font-size: 13px;
+}
+
+@media (max-width: 650px) {
+  .ai-assistant-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ai-generate-button {
+    width: 100%;
+  }
+
+  .ai-form {
+    padding: 18px;
+  }
+}
+
+
+/* AI Itinerary Preview */
+.ai-preview {
+  margin-top: 24px;
+  padding: 24px;
+  background: #f8faf7;
+  border: 1px solid #dce5da;
+  border-radius: 14px;
+}
+
+.ai-preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.ai-preview-header h3 {
+  margin: 0 0 6px;
+  color: #405744;
+  font-size: 20px;
+}
+
+.ai-preview-header p {
+  margin: 0;
+  color: #7b857b;
+  font-size: 14px;
+}
+
+.ai-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ai-preview-item {
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e9df;
+  border-radius: 12px;
+}
+
+.ai-preview-item h4 {
+  margin: 0 0 16px;
+  color: #526b58;
+  font-size: 16px;
+}
+
+.ai-preview-item .form-group {
+  margin-bottom: 14px;
+}
+
+.ai-preview-item .form-group:last-child {
+  margin-bottom: 0;
+}
+
+.ai-preview-item input,
+.ai-preview-item textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ai-preview-item .delete-button {
+  margin-top: 16px;
+}
+
+@media (max-width: 650px) {
+  .ai-preview {
+    padding: 16px;
+  }
+
+  .ai-preview-header {
+    align-items: flex-start;
+  }
+
+  .ai-preview-item {
+    padding: 14px;
+  }
 }

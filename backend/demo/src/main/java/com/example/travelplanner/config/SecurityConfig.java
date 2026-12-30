@@ -51,6 +51,9 @@ public class SecurityConfig {
                                 "/api/auth/login"
                         ).permitAll()
 
+                        // Error handling
+                        .requestMatchers("/error").permitAll()
+
                         // 其他 API 必須登入
                         .anyRequest().authenticated()
                 )

@@ -49,10 +49,22 @@ public class JwtAuthenticationFilter
         String token =
                 authHeader.substring(7);
 
-        // Token 無效
+        // Token 無效或過期
         if (!jwtService.isTokenValid(token)) {
 
-            filterChain.doFilter(request, response);
+            SecurityContextHolder.clearContext();
+
+            response.setStatus(
+                    HttpServletResponse.SC_UNAUTHORIZED
+            );
+
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+
+            response.getWriter().write(
+                    "{\"message\":\"Token expired or invalid\"}"
+            );
+
             return;
         }
 

@@ -16,6 +16,18 @@ async function request(url, options = {}) {
     headers,
   });
 
+  // Token expired or invalid
+  if (response.status === 401 && token) {
+    if (!sessionStorage.getItem("sessionExpired")) {
+      sessionStorage.setItem("sessionExpired", "true");
+
+      window.dispatchEvent(
+        new Event("auth:session-expired")
+      );
+    }
+
+    throw new Error("Session expired. Please log in again.");
+  }
   if (!response.ok) {
     throw new Error(`Request failed: ${response.status}`);
   }
@@ -24,14 +36,12 @@ async function request(url, options = {}) {
     return null;
   }
 
-  // Return image data as Blob
   if (options.responseType === "blob") {
     return response.blob();
   }
 
   return response.json();
 }
-
 // =========================
 // Trips
 // =========================
@@ -47,6 +57,16 @@ export async function getTrip(tripId) {
 export async function createTrip(trip) {
   return request(`${API_BASE_URL}/trips`, {
     method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(trip),
+  });
+}
+
+export async function updateTrip(tripId, trip) {
+  return request(`${API_BASE_URL}/trips/${tripId}`, {
+    method: "PUT",
     headers: {
       "Content-Type": "application/json",
     },
@@ -209,6 +229,23 @@ export async function updateItinerary(
   );
 }
 
+// Generate AI Itinerary
+export async function generateAiItinerary(
+  tripId,
+  preferences
+) {
+  return request(
+    `${API_BASE_URL}/trips/${tripId}/ai-itinerary`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(preferences),
+    }
+  );
+}
+
 export async function deleteItinerary(
   tripId,
   itineraryId
@@ -225,41 +262,42 @@ export async function deleteItinerary(
 // Flights
 // =========================
 
-export async function getFlights(tripId) {
+
+export async function getFlightJourneys(tripId) {
   return request(
-    `${API_BASE_URL}/trips/${tripId}/flights`
+    `${API_BASE_URL}/trips/${tripId}/flight-journeys`
   );
 }
 
-export async function createFlight(tripId, flight) {
+export async function createFlightJourney(tripId, journey) {
   return request(
-    `${API_BASE_URL}/trips/${tripId}/flights`,
+    `${API_BASE_URL}/trips/${tripId}/flight-journeys`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(flight),
+      body: JSON.stringify(journey),
     }
   );
 }
 
-export async function updateFlight(tripId, flightId, flight) {
+export async function updateFlightJourney(tripId, journeyId, journey) {
   return request(
-    `${API_BASE_URL}/trips/${tripId}/flights/${flightId}`,
+    `${API_BASE_URL}/trips/${tripId}/flight-journeys/${journeyId}`,
     {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(flight),
+      body: JSON.stringify(journey),
     }
   );
 }
 
-export async function deleteFlight(tripId, flightId) {
+export async function deleteFlightJourney(tripId, journeyId) {
   await request(
-    `${API_BASE_URL}/trips/${tripId}/flights/${flightId}`,
+    `${API_BASE_URL}/trips/${tripId}/flight-journeys/${journeyId}`,
     {
       method: "DELETE",
     }

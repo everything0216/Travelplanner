@@ -1,6 +1,7 @@
 
 package com.example.travelplanner.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -12,8 +13,13 @@ public class Flight {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 航段名稱：去程、回程、轉機
-    private String segment;
+    // 航段順序：1、2、3...
+    private Integer segmentOrder;
+
+    @JsonIgnore
+    @ManyToOne
+    @JoinColumn(name = "journey_id", nullable = false)
+    private FlightJourney journey;
 
     private String airline;
 
@@ -35,8 +41,9 @@ public class Flight {
     @Column(length = 1000)
     private String note;
 
+    @JsonIgnore
     @ManyToOne
-    @JoinColumn(name = "trip_id", nullable = false)
+    @JoinColumn(name = "trip_id")
     private Trip trip;
 
     public Flight() {}
@@ -49,12 +56,20 @@ public class Flight {
         this.id = id;
     }
 
-    public String getSegment() {
-        return segment;
+    public Integer getSegmentOrder() {
+        return segmentOrder;
     }
 
-    public void setSegment(String segment) {
-        this.segment = segment;
+    public void setSegmentOrder(Integer segmentOrder) {
+        this.segmentOrder = segmentOrder;
+    }
+
+    public FlightJourney getJourney() {
+        return journey;
+    }
+
+    public void setJourney(FlightJourney journey) {
+        this.journey = journey;
     }
 
     public String getAirline() {

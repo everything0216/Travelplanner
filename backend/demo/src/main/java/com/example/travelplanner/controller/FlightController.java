@@ -74,7 +74,7 @@ public class FlightController {
             return ResponseEntity.notFound().build();
         }
 
-        flight.setSegment(updatedFlight.getSegment());
+        flight.setSegmentOrder(updatedFlight.getSegmentOrder());
         flight.setAirline(updatedFlight.getAirline());
         flight.setFlightNumber(updatedFlight.getFlightNumber());
         flight.setDepartureAirport(updatedFlight.getDepartureAirport());

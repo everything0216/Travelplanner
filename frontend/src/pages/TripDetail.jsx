@@ -12,10 +12,10 @@ import {
   createItinerary,
   updateItinerary,
   deleteItinerary,
-  getFlights,
-  createFlight,
-  updateFlight,
-  deleteFlight,
+  getFlightJourneys,
+  createFlightJourney,
+  updateFlightJourney,
+  deleteFlightJourney,
   getMemos,
   createMemo,
   updateMemo,
@@ -31,6 +31,8 @@ import {
   movePhotoToFolder,
   updatePhotoCaption,
   getUserAvatar,
+  updateTrip,
+  generateAiItinerary,
 } from "../services/api";
 import "../styles/TripDetail.css";
 
@@ -44,6 +46,8 @@ function TripDetail() {
   const [profileMessage, setProfileMessage] = useState("");
   const [expenses, setExpenses] = useState([]);
   const [members, setMembers] = useState([]);
+  const [isEditingBudget, setIsEditingBudget] = useState(false);
+  const [budgetInput, setBudgetInput] = useState("");
 
   const [memberName, setMemberName] = useState("");
   const [memberEmail, setMemberEmail] = useState("");
@@ -89,6 +93,18 @@ function TripDetail() {
   const [toast, setToast] = useState("");
 
 
+  // AI Travel Assistant
+  const [showAiForm, setShowAiForm] = useState(false);
+
+  const [aiBudget, setAiBudget] = useState("");
+  const [aiPreferences, setAiPreferences] = useState([]);
+  const [aiExtraRequirements, setAiExtraRequirements] = useState("");
+
+  const [aiItinerary, setAiItinerary] = useState([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiError, setAiError] = useState("");
+
+
   useEffect(() => {
     if (!toast) return;
 
@@ -98,8 +114,6 @@ function TripDetail() {
 
     return () => clearTimeout(timer);
   }, [toast]);
-
-  
 
   const emptyFlight = {
     segment: "Outbound",
@@ -114,10 +128,29 @@ function TripDetail() {
     note: "",
   };
 
-  const [flights, setFlights] = useState([]);
-  const [showFlightForm, setShowFlightForm] = useState(false);
-  const [editingFlightId, setEditingFlightId] = useState(null);
-  const [flightForm, setFlightForm] = useState(emptyFlight);
+  const emptyJourney = {
+  journeyType: "Outbound",
+  journeyName: "",
+  flights: [
+    {
+      airline: "",
+      flightNumber: "",
+      departureAirport: "",
+      arrivalAirport: "",
+      departureTime: "",
+      arrivalTime: "",
+      bookingReference: "",
+      bookingUrl: "",
+      note: "",
+    },
+  ],
+};
+
+  const [flightJourneys, setFlightJourneys] = useState([]);
+  const [showJourneyForm, setShowJourneyForm] = useState(false);
+  const [journeyForm, setJourneyForm] = useState(emptyJourney);
+  const [editingJourneyId, setEditingJourneyId] = useState(null);
+  const [journeySaveMessage, setJourneySaveMessage] = useState("");
   
   const [memos, setMemos] = useState([]);
   const [showMemoForm, setShowMemoForm] = useState(false);
@@ -202,7 +235,7 @@ function TripDetail() {
       loadExpenses();
       loadSettlements();
       loadItineraries();
-      loadFlights();
+      loadFlightJourneys();
       loadMemos();
       loadPhotos();
   }, [tripId]);
@@ -270,6 +303,28 @@ useEffect(() => {
       setLoading(false);
     }
   }
+
+async function handleSaveBudget() {
+  const newBudget = Number(budgetInput);
+
+  if (!Number.isFinite(newBudget) || newBudget < 0) {
+    alert("Please enter a valid budget.");
+    return;
+  }
+
+  try {
+    await updateTrip(tripId, {
+      ...trip,
+      budget: newBudget,
+    });
+
+    await loadTrip();
+    setIsEditingBudget(false);
+  } catch (error) {
+    console.error("Error updating budget:", error);
+    alert("Failed to update budget.");
+  }
+}
 
   async function loadMembers() {
   try {
@@ -611,16 +666,63 @@ async function handleSaveCaption(photoId) {
 }
 
 
-
-
-  async function loadFlights() {
-    try {
-      const data = await getFlights(tripId);
-      setFlights(data);
-    } catch (error) {
-      console.error("Error loading flights:", error);
-    }
+  async function loadFlightJourneys() {
+  try {
+    const data = await getFlightJourneys(tripId);
+    setFlightJourneys(data);
+  } catch (error) {
+    console.error("Error loading flight journeys:", error);
   }
+}
+
+function addFlightSegment() {
+  setJourneyForm((prev) => ({
+    ...prev,
+    flights: [
+      ...prev.flights,
+      {
+        airline: "",
+        flightNumber: "",
+        departureAirport: "",
+        arrivalAirport: "",
+        departureTime: "",
+        arrivalTime: "",
+        bookingReference: "",
+        bookingUrl: "",
+        note: "",
+      },
+    ],
+  }));
+}
+
+function removeFlightSegment(index) {
+  setJourneyForm((prev) => ({
+    ...prev,
+    flights: prev.flights.filter((_, i) => i !== index),
+  }));
+}
+
+function handleJourneyFlightChange(index, event) {
+  const { name, value } = event.target;
+
+  setJourneyForm((prev) => ({
+    ...prev,
+    flights: prev.flights.map((flight, i) =>
+      i === index
+        ? { ...flight, [name]: value }
+        : flight
+    ),
+  }));
+}
+
+function handleJourneyChange(event) {
+  const { name, value } = event.target;
+
+  setJourneyForm((prev) => ({
+    ...prev,
+    [name]: value,
+  }));
+}
 
   async function loadExpenses() {
     try {
@@ -630,6 +732,132 @@ async function handleSaveCaption(photoId) {
       console.error(error);
     }
   }
+
+  // Generate AI Itinerary
+async function handleGenerateAiItinerary() {
+  if (!aiPreferences.length && !aiExtraRequirements.trim()) {
+    setAiError("Please select at least one travel preference or enter additional requirements.");
+    return;
+  }
+
+  if (aiBudget && Number(aiBudget) < 0) {
+    setAiError("Budget cannot be negative.");
+    return;
+  }
+
+  setIsGenerating(true);
+  setAiError("");
+  setAiItinerary([]);
+
+  try {
+    const preferences = {
+      budget: aiBudget ? Number(aiBudget) : null,
+      preferences: aiPreferences,
+      extraRequirements: aiExtraRequirements,
+    };
+
+    const result = await generateAiItinerary(
+      tripId,
+      preferences
+    );
+
+    if (!Array.isArray(result) || result.length === 0) {
+      throw new Error("No itinerary was generated.");
+    }
+
+    setAiItinerary(result);
+
+    // Hide the input form after generation
+    setShowAiForm(false);
+
+  } catch (error) {
+    console.error("AI itinerary generation failed:", error);
+
+    setAiError(
+      error.message || "Failed to generate itinerary. Please try again."
+    );
+
+  } finally {
+    setIsGenerating(false);
+  }
+}
+
+
+// Save AI Generated Itinerary
+async function handleSaveAiItinerary() {
+  if (aiItinerary.length === 0) {
+    setAiError("There are no activities to save.");
+    return;
+  }
+
+  // Validate itinerary dates
+  const invalidDate = aiItinerary.some(
+    (item) =>
+      !item.date ||
+      item.date < trip.startDate ||
+      item.date > trip.endDate
+  );
+
+  if (invalidDate) {
+    setAiError("Please make sure all activities are within your trip dates.");
+    return;
+  }
+
+  // Validate required fields
+  const invalidActivity = aiItinerary.some(
+    (item) => !item.time || !item.location?.trim()
+  );
+
+  if (invalidActivity) {
+    setAiError("Please fill in the time and location for every activity.");
+    return;
+  }
+
+  const confirmed = window.confirm(
+    `Save ${aiItinerary.length} activities to your itinerary?`
+  );
+
+  if (!confirmed) return;
+
+  setIsGenerating(true);
+  setAiError("");
+
+  let savedCount = 0;
+
+  try {
+    for (const item of aiItinerary) {
+      await createItinerary(tripId, {
+        date: item.date,
+        time: item.time,
+        location: item.location.trim(),
+        googleMapsUrl: item.googleMapsUrl || "",
+        note: item.note || "",
+        cost: Number(item.cost || 0),
+      });
+
+      savedCount++;
+    }
+
+    await loadItineraries();
+
+    setAiItinerary([]);
+    setShowAiForm(false);
+
+    alert("AI itinerary saved successfully!");
+
+  } catch (error) {
+    console.error("Failed to save AI itinerary:", error);
+
+    setAiError(
+      savedCount > 0
+        ? `${savedCount} activities were saved, but saving failed. Please check your itinerary before trying again.`
+        : "Failed to save AI itinerary. Please try again."
+    );
+  } finally {
+    setIsGenerating(false);
+  }
+}
+
 
   async function loadItineraries() {
     try {
@@ -730,77 +958,91 @@ const confirmDeleteMember = async () => {
     }
   }
 
-  function handleFlightInputChange(event) {
-  const { name, value } = event.target;
 
-  setFlightForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+  async function handleSaveJourney(event) {
+  event.preventDefault();
+
+  const journeyData = {
+    ...journeyForm,
+    flights: journeyForm.flights.map((flight) => ({
+      ...flight,
+      departureTime: flight.departureTime || null,
+      arrivalTime: flight.arrivalTime || null,
+    })),
+  };
+
+  try {
+    if (editingJourneyId) {
+      await updateFlightJourney(
+        tripId,
+        editingJourneyId,
+        journeyData
+      );
+    } else {
+      await createFlightJourney(tripId, journeyData);
+    }
+
+    await loadFlightJourneys();
+
+    setJourneyForm({
+      ...emptyJourney,
+      flights: [{ ...emptyJourney.flights[0] }],
+    });
+
+    setEditingJourneyId(null);
+    setShowJourneyForm(false);
+    setJourneySaveMessage("Journey saved successfully ✓");
+
+    setTimeout(() => {
+      setJourneySaveMessage("");
+    }, 3000);
+  } catch (error) {
+    console.error("Error saving flight journey:", error);
+    alert(`儲存航程失敗：${error.message}`);
   }
+}
 
-  function handleEditFlight(flight) {
-    setEditingFlightId(flight.id);
+async function handleDeleteJourney(journeyId) {
+  const confirmed = window.confirm("確定要刪除這趟航程及所有航段嗎？");
 
-    setFlightForm({
-      segment: flight.segment || "Outbound",
+  if (!confirmed) return;
+
+  try {
+    await deleteFlightJourney(tripId, journeyId);
+    await loadFlightJourneys();
+  } catch (error) {
+    console.error("Error deleting flight journey:", error);
+    alert(`刪除航程失敗：${error.message}`);
+  }
+}
+
+function handleEditJourney(journey) {
+  setJourneyForm({
+    journeyType: journey.journeyType || "Outbound",
+    journeyName: journey.journeyName || "",
+    flights: journey.flights.map((flight) => ({
       airline: flight.airline || "",
       flightNumber: flight.flightNumber || "",
       departureAirport: flight.departureAirport || "",
       arrivalAirport: flight.arrivalAirport || "",
-      departureTime: flight.departureTime?.slice(0, 16) || "",
-      arrivalTime: flight.arrivalTime?.slice(0, 16) || "",
+      departureTime: flight.departureTime || "",
+      arrivalTime: flight.arrivalTime || "",
       bookingReference: flight.bookingReference || "",
       bookingUrl: flight.bookingUrl || "",
       note: flight.note || "",
+    })),
+  });
+
+  setEditingJourneyId(journey.id);
+
+  setTimeout(() => {
+    document.getElementById("journey-form")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
     });
+  }, 100);
+}
 
-    setShowFlightForm(true);
-  }
-
-  function resetFlightForm() {
-    setFlightForm({ ...emptyFlight });
-    setEditingFlightId(null);
-    setShowFlightForm(false);
-  }
-
-  async function handleSaveFlight(event) {
-    event.preventDefault();
-
-    const flightData = {
-      ...flightForm,
-      departureTime: flightForm.departureTime || null,
-      arrivalTime: flightForm.arrivalTime || null,
-    };
-
-    try {
-      if (editingFlightId) {
-        await updateFlight(tripId, editingFlightId, flightData);
-      } else {
-        await createFlight(tripId, flightData);
-      }
-
-      await loadFlights();
-      resetFlightForm();
-    } catch (error) {
-      console.error("Error saving flight:", error);
-      alert(`儲存航班失敗：${error.message}`);
-    }
-  }
-
-  async function handleDeleteFlight(flightId) {
-    if (!window.confirm("確定要刪除這筆航班資訊嗎？")) {
-      return;
-    }
-
-    try {
-      await deleteFlight(tripId, flightId);
-      await loadFlights();
-    } catch (error) {
-      console.error("Error deleting flight:", error);
-      alert(`刪除航班失敗：${error.message}`);
-    }
-  }
 
     const handleUpdateItinerary = async (event) => {
     event.preventDefault();
@@ -970,7 +1212,11 @@ const handleCreateExpense = async (event) => {
   const endDate = new Date(`${trip.endDate}T00:00:00`);
 
   while (currentDate <= endDate) {
-    const date = currentDate.toISOString().split("T")[0];
+    const year = currentDate.getFullYear();
+    const month = String(currentDate.getMonth() + 1).padStart(2, "0");
+    const day = String(currentDate.getDate()).padStart(2, "0");
+
+    const date = `${year}-${month}-${day}`;
 
     dates.push(date);
 
@@ -983,6 +1229,8 @@ const handleCreateExpense = async (event) => {
 const tripDates = getTripDates();
 
 const selectedDate = tripDates[selectedDay];
+
+
 
 const selectedItineraries = itineraries
   .filter((itinerary) => itinerary.date === selectedDate)
@@ -1010,7 +1258,7 @@ const selectedItineraries = itineraries
               📅 {trip.startDate} ~ {trip.endDate}
             </span>
 
-            <span>
+            <span className="budget-info">
               💰 Budget: ${trip.budget}
             </span>
           </div>
@@ -1132,7 +1380,10 @@ const selectedItineraries = itineraries
         <div className="overview-card-icon">✈️</div>
         <div className="overview-card-label">Flights</div>
         <div className="overview-card-value">
-          {flights.length}
+          {flightJourneys.reduce(
+            (total, journey) => total + journey.flights.length,
+            0
+          )}
         </div>
         <div className="overview-card-description">
           Saved flight segments
@@ -1150,13 +1401,57 @@ const selectedItineraries = itineraries
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveSection("expenses")}
-        >
-          View Expenses →
-        </button>
+        <div className="budget-header-actions">
+          <button
+            type="button"
+            className="overview-link-button"
+            onClick={() => setActiveSection("expenses")}
+          >
+            View Expenses <span>→</span>
+          </button>
+
+          <button
+            type="button"
+            className="overview-link-button"
+            onClick={() => {
+              setBudgetInput(String(totalBudget));
+              setIsEditingBudget(true);
+            }}
+          >
+            Edit Budget
+          </button>
+        </div>
       </div>
+
+      {isEditingBudget && (
+          <div className="budget-edit-form">
+            <label>New Total Budget</label>
+
+            <input
+              type="number"
+              min="0"
+              value={budgetInput}
+              onChange={(e) => setBudgetInput(e.target.value)}
+              placeholder="Enter budget"
+            />
+
+            <div className="budget-edit-actions">
+              <button
+                type="button"
+                onClick={handleSaveBudget}
+              >
+                Save
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsEditingBudget(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
       <div className="overview-budget-grid">
         <div>
@@ -1236,9 +1531,10 @@ const selectedItineraries = itineraries
 
         <button
           type="button"
+          className="overview-link-button"
           onClick={() => setActiveSection("memos")}
         >
-          View Memos →
+          View Memos <span>→</span>
         </button>
       </div>
 
@@ -1545,178 +1841,272 @@ const selectedItineraries = itineraries
       {activeSection === "flights" && (
   <section className="section flight-section">
     <div className="section-header">
-      <h2>✈️ Flight Information</h2>
+  <h2>✈️ Flight Information</h2>
 
-      <button
-        type="button"
-        className="primary-button"
-        onClick={() => {
-          if (showFlightForm) {
-            resetFlightForm();
-          } else {
-            setFlightForm({ ...emptyFlight });
-            setEditingFlightId(null);
-            setShowFlightForm(true);
-          }
-        }}
-      >
-        {showFlightForm ? "Cancel" : "+ Add Flight"}
-      </button>
+  <button
+    type="button"
+    className="primary-button"
+    onClick={() => {
+      if (showJourneyForm) {
+        setShowJourneyForm(false);
+        setJourneyForm({
+          ...emptyJourney,
+          flights: [{ ...emptyJourney.flights[0] }],
+        });
+        setEditingJourneyId(null);
+      } else {
+        setJourneyForm({
+          ...emptyJourney,
+          flights: [{ ...emptyJourney.flights[0] }],
+        });
+        setEditingJourneyId(null);
+        setShowJourneyForm(true);
+      }
+    }}
+  >
+    {showJourneyForm ? "Cancel" : "+ Add Journey"}
+  </button>
+</div>
+
+{journeySaveMessage && (
+  <div className="success-message">
+    {journeySaveMessage}
+  </div>
+)}
+
+{showJourneyForm && (
+  <form
+    id="journey-form"
+    className="form flight-form"
+    onSubmit={handleSaveJourney}
+  >
+    <div className="form-row">
+      <div className="form-group">
+        <label>Journey Type</label>
+        <select
+          name="journeyType"
+          value={journeyForm.journeyType}
+          onChange={handleJourneyChange}
+        >
+          <option value="Outbound">Outbound</option>
+          <option value="Return">Return</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div className="form-group">
+        <label>Journey Name</label>
+        <input
+          name="journeyName"
+          value={journeyForm.journeyName}
+          onChange={handleJourneyChange}
+          placeholder="e.g. Kaohsiung → Iceland"
+          required
+        />
+      </div>
     </div>
 
-    {showFlightForm && (
-      <form className="form flight-form" onSubmit={handleSaveFlight}>
-        <div className="form-row">
-          <div className="form-group">
-            <label>Flight Type</label>
-            <select
-              name="segment"
-              value={flightForm.segment}
-              onChange={handleFlightInputChange}
-            >
-              <option value="Outbound">Outbound</option>
-              <option value="Transfer">Transfer</option>
-              <option value="Return">Return</option>
-              <option value="Other">Other</option>
-            </select>
-          </div>
+        {journeyForm.flights.map((flight, index) => (
+  <div className="flight-segment-form" key={index}>
+    <div className="flight-card-header">
+      <h3>Flight {index + 1}</h3>
 
-          <div className="form-group">
-            <label>Airline</label>
-            <input
-              name="airline"
-              value={flightForm.airline}
-              onChange={handleFlightInputChange}
-              placeholder="e.g. Finnair"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Flight Number</label>
-            <input
-              name="flightNumber"
-              value={flightForm.flightNumber}
-              onChange={handleFlightInputChange}
-              placeholder="e.g. AY100"
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label>Departure Airport</label>
-            <input
-              name="departureAirport"
-              value={flightForm.departureAirport}
-              onChange={handleFlightInputChange}
-              placeholder="e.g. TPE"
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Arrival Airport</label>
-            <input
-              name="arrivalAirport"
-              value={flightForm.arrivalAirport}
-              onChange={handleFlightInputChange}
-              placeholder="e.g. HEL"
-              required
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label>Departure Time</label>
-            <input
-              type="datetime-local"
-              name="departureTime"
-              value={flightForm.departureTime}
-              onChange={handleFlightInputChange}
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Arrival Time</label>
-            <input
-              type="datetime-local"
-              name="arrivalTime"
-              value={flightForm.arrivalTime}
-              onChange={handleFlightInputChange}
-            />
-          </div>
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label>Booking Reference</label>
-            <input
-              name="bookingReference"
-              value={flightForm.bookingReference}
-              onChange={handleFlightInputChange}
-              placeholder="Booking reference"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Booking URL</label>
-            <input
-              type="url"
-              name="bookingUrl"
-              value={flightForm.bookingUrl}
-              onChange={handleFlightInputChange}
-              placeholder="https://..."
-            />
-          </div>
-        </div>
-
-        <div className="form-group">
-          <label>Notes</label>
-          <textarea
-            name="note"
-            value={flightForm.note}
-            onChange={handleFlightInputChange}
-            placeholder="Baggage allowance, check-in notes..."
-          />
-        </div>
-
-        <button type="submit" className="primary-button">
-          {editingFlightId ? "Save Changes" : "Save Flight"}
+      {journeyForm.flights.length > 1 && (
+        <button
+          type="button"
+          onClick={() => removeFlightSegment(index)}
+        >
+          Remove
         </button>
-      </form>
-    )}
+      )}
+    </div>
+
+    <div className="form-row">
+      <div className="form-group">
+        <label>Airline</label>
+        <input
+          name="airline"
+          value={flight.airline}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+          placeholder="e.g. Finnair"
+        />
+      </div>
+
+      <div className="form-group">
+        <label>Flight Number</label>
+        <input
+          name="flightNumber"
+          value={flight.flightNumber}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+          placeholder="e.g. AY100"
+        />
+      </div>
+    </div>
+
+    <div className="form-row">
+      <div className="form-group">
+        <label>Departure Airport</label>
+        <input
+          name="departureAirport"
+          value={flight.departureAirport}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+          placeholder="e.g. TPE"
+          required
+        />
+      </div>
+
+      <div className="form-group">
+        <label>Arrival Airport</label>
+        <input
+          name="arrivalAirport"
+          value={flight.arrivalAirport}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+          placeholder="e.g. HEL"
+          required
+        />
+      </div>
+    </div>
+
+    <div className="form-row">
+      <div className="form-group">
+        <label>Departure Time</label>
+        <input
+          type="datetime-local"
+          name="departureTime"
+          value={flight.departureTime}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+        />
+      </div>
+
+      <div className="form-group">
+        <label>Arrival Time</label>
+        <input
+          type="datetime-local"
+          name="arrivalTime"
+          value={flight.arrivalTime}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+        />
+      </div>
+    </div>
+
+    <div className="form-row">
+      <div className="form-group">
+        <label>Booking Reference</label>
+        <input
+          name="bookingReference"
+          value={flight.bookingReference}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+          placeholder="Booking reference"
+        />
+      </div>
+
+      <div className="form-group">
+        <label>Booking URL</label>
+        <input
+          type="url"
+          name="bookingUrl"
+          value={flight.bookingUrl}
+          onChange={(event) =>
+            handleJourneyFlightChange(index, event)
+          }
+          placeholder="https://..."
+        />
+      </div>
+    </div>
+
+    <div className="form-group">
+      <label>Notes</label>
+      <textarea
+        name="note"
+        value={flight.note}
+        onChange={(event) =>
+          handleJourneyFlightChange(index, event)
+        }
+        placeholder="Baggage allowance, check-in notes..."
+      />
+    </div>
+  </div>
+))}
+<div className="flight-form-actions">
+  <button
+    type="button"
+    className="secondary-button"
+    onClick={addFlightSegment}
+  >
+    + Add Flight Segment
+  </button>
+
+  <button type="submit" className="primary-button">
+    {editingJourneyId ? "Save Changes" : "Save Journey"}
+  </button>
+</div>
+
+       </form>
+)}
 
     <div className="flight-list">
-      {flights.length === 0 ? (
-        <p className="empty-state">
-          No flight information yet. Add your first flight!
-        </p>
-      ) : (
-        flights.map((flight) => (
-          <article className="flight-card" key={flight.id}>
-            <div className="flight-card-header">
-              <span className="flight-segment">{flight.segment}</span>
-              <div className="flight-actions">
-                <button
-                  type="button"
-                  onClick={() => handleEditFlight(flight)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDeleteFlight(flight.id)}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
+  {flightJourneys.length === 0 ? (
+    <p className="empty-state">
+      No flight journeys yet. Add your first journey!
+    </p>
+  ) : (
+    flightJourneys.map((journey) => (
+      <article
+        className={`flight-card journey-${journey.journeyType?.toLowerCase()}`}
+        key={journey.id}
+      >
+        <div className="flight-card-header">
+          <div>
+            <span className={`flight-segment journey-type-${journey.journeyType?.toLowerCase()}`}>
+              {journey.journeyType}
+            </span>
+            <h3>{journey.journeyName}</h3>
+          </div>
+
+          <div className="flight-actions">
+            <button
+              type="button"
+              onClick={() => {
+                handleEditJourney(journey);
+                setShowJourneyForm(true);
+              }}
+            >
+              Edit
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleDeleteJourney(journey.id)}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+
+        {journey.flights.map((flight, index) => (
+          <div className="journey-flight-segment" key={flight.id}>
+            <h4>Flight {index + 1}</h4>
 
             <div className="flight-route">
               <div>
                 <strong>{flight.departureAirport}</strong>
-                <p>{flight.departureTime?.replace("T", " ").slice(0, 16) || "Time not set"}</p>
+                <p>
+                  {flight.departureTime?.replace("T", " ").slice(0, 16) || "Time not set"}
+                </p>
               </div>
 
               <div className="flight-route-line">
@@ -1725,33 +2115,36 @@ const selectedItineraries = itineraries
 
               <div>
                 <strong>{flight.arrivalAirport}</strong>
-                <p>{flight.arrivalTime?.replace("T", " ").slice(0, 16) || "Time not set"}</p>
+                <p>
+                  {flight.arrivalTime?.replace("T", " ").slice(0, 16) || "Time not set"}
+                </p>
               </div>
             </div>
 
             <div className="flight-details">
               {flight.airline && <p>Airline: {flight.airline}</p>}
               {flight.flightNumber && <p>Flight: {flight.flightNumber}</p>}
+
               {flight.bookingReference && (
                 <p>Booking Reference: {flight.bookingReference}</p>
               )}
+
               {flight.bookingUrl && (
                 <p>
-                  <a
-                    href={flight.bookingUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a href={flight.bookingUrl} target="_blank" rel="noreferrer">
                     Open Booking Website ↗
                   </a>
                 </p>
               )}
+
               {flight.note && <p>Notes: {flight.note}</p>}
             </div>
-          </article>
-        ))
-      )}
-    </div>
+          </div>
+        ))}
+      </article>
+    ))
+  )}
+</div>
   </section>
 )}
 
@@ -2011,11 +2404,295 @@ const selectedItineraries = itineraries
     <button
       type="button"
       className="primary-button"
-      onClick={() => setShowItineraryForm(!showItineraryForm)}
+      onClick={() => {
+        if (!showItineraryForm) {
+          setEditingItineraryId(null);
+          setItineraryDate(selectedDate);
+          setItineraryTime("");
+          setItineraryLocation("");
+          setItineraryMapsUrl("");
+          setItineraryNote("");
+          setItineraryCost("");
+          setShowItineraryForm(true);
+        } else {
+          setShowItineraryForm(false);
+        }
+      }}
     >
       {showItineraryForm ? "✕ Cancel" : "＋ Add Activity"}
     </button>
   </div>
+
+  {/* AI Travel Assistant */}
+
+<div className="ai-assistant-card">
+
+  <div className="ai-assistant-info">
+    <div className="ai-assistant-icon">
+      ✨
+    </div>
+
+    <div>
+      <h3>AI Travel Assistant</h3>
+      <p>
+        Let AI help you plan your perfect trip.
+      </p>
+    </div>
+  </div>
+
+  <button
+    type="button"
+    className="ai-generate-button"
+    onClick={() => {
+      setShowAiForm(!showAiForm);
+      setAiError("");
+    }}
+  >
+    ✨ Plan with AI
+  </button>
+
+</div>
+
+{/* AI Planning Form */}
+
+{showAiForm && (
+  <div className="ai-form">
+
+    <div className="ai-form-header">
+      <h3>Plan Your Trip with AI</h3>
+      <p>
+        Tell us what kind of experience you are looking for.
+      </p>
+    </div>
+
+    <div className="form-group">
+      <label>Travel Budget</label>
+
+      <input
+        type="number"
+        min="0"
+        placeholder="Enter your total budget"
+        value={aiBudget}
+        onChange={(event) =>
+          setAiBudget(event.target.value)
+        }
+      />
+    </div>
+
+    <div className="form-group">
+      <label>Travel Preferences</label>
+
+      <div className="ai-preference-list">
+
+        {[
+          "Nature & Scenery",
+          "Food & Dining",
+          "Culture & History",
+          "Shopping",
+          "Adventure",
+          "Relaxation",
+        ].map((preference) => (
+
+          <label
+            key={preference}
+            className={`ai-preference-option ${
+              aiPreferences.includes(preference)
+                ? "selected"
+                : ""
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={aiPreferences.includes(preference)}
+              onChange={(event) => {
+                if (event.target.checked) {
+                  setAiPreferences((prev) => [
+                    ...prev,
+                    preference,
+                  ]);
+                } else {
+                  setAiPreferences((prev) =>
+                    prev.filter(
+                      (item) => item !== preference
+                    )
+                  );
+                }
+              }}
+            />
+
+            {preference}
+          </label>
+
+        ))}
+
+      </div>
+    </div>
+
+    <div className="form-group">
+      <label>Additional Requirements</label>
+
+      <textarea
+        value={aiExtraRequirements}
+        onChange={(event) =>
+          setAiExtraRequirements(event.target.value)
+        }
+        placeholder="e.g. I prefer scenic places, avoid crowded attractions..."
+        rows="4"
+      />
+    </div>
+
+    {aiError && (
+      <p className="ai-error">
+        {aiError}
+      </p>
+    )}
+
+    <button
+      type="button"
+      className="ai-generate-button"
+      disabled={isGenerating}
+      onClick={handleGenerateAiItinerary}
+    >
+      {isGenerating
+        ? "Generating..."
+        : "✨ Generate Itinerary"}
+    </button>
+
+  </div>
+)}
+
+{/* AI Itinerary Preview */}
+{aiItinerary.length > 0 && (
+  <div className="ai-preview">
+    <div className="ai-preview-header">
+      <div>
+        <h3>✨ AI Generated Itinerary</h3>
+        <p>Review your itinerary before saving.</p>
+      </div>
+
+      <button
+        type="button"
+        className="secondary-button"
+        onClick={() => setAiItinerary([])}
+      >
+        Discard
+      </button>
+    </div>
+
+    <div className="ai-preview-list">
+      {aiItinerary.map((item, index) => (
+        <div className="ai-preview-item" key={index}>
+          <h4>Activity {index + 1}</h4>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label>Date</label>
+              <input
+                type="date"
+                value={item.date || ""}
+                onChange={(e) => {
+                  const updated = [...aiItinerary];
+                  updated[index].date = e.target.value;
+                  setAiItinerary(updated);
+                }}
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Time</label>
+              <input
+                type="time"
+                value={item.time || ""}
+                onChange={(e) => {
+                  const updated = [...aiItinerary];
+                  updated[index].time = e.target.value;
+                  setAiItinerary(updated);
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label>Location</label>
+            <input
+              type="text"
+              value={item.location || ""}
+              onChange={(e) => {
+                const updated = [...aiItinerary];
+                updated[index].location = e.target.value;
+                setAiItinerary(updated);
+              }}
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Google Maps URL</label>
+            <input
+              type="text"
+              value={item.googleMapsUrl || ""}
+              onChange={(e) => {
+                const updated = [...aiItinerary];
+                updated[index].googleMapsUrl = e.target.value;
+                setAiItinerary(updated);
+              }}
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Note</label>
+            <textarea
+              rows="2"
+              value={item.note || ""}
+              onChange={(e) => {
+                const updated = [...aiItinerary];
+                updated[index].note = e.target.value;
+                setAiItinerary(updated);
+              }}
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Cost</label>
+            <input
+              type="number"
+              min="0"
+              value={item.cost ?? 0}
+              onChange={(e) => {
+                const updated = [...aiItinerary];
+                updated[index].cost = Number(e.target.value);
+                setAiItinerary(updated);
+              }}
+            />
+          </div>
+
+          <button
+            type="button"
+            className="delete-button"
+            onClick={() => {
+              setAiItinerary((prev) =>
+                prev.filter((_, i) => i !== index)
+              );
+            }}
+          >
+            Remove Activity
+          </button>
+        </div>
+      ))}
+    </div>
+        <button
+      type="button"
+      className="ai-save-button"
+      disabled={isGenerating}
+      onClick={handleSaveAiItinerary}
+    >
+      {isGenerating
+        ? "Saving..."
+        : "Save Itinerary"}
+    </button>
+  </div>
+  
+)}
+
 
 
   {/* Day Selector */}
@@ -2237,76 +2914,72 @@ const selectedItineraries = itineraries
 
   ) : (
 
-    selectedItineraries.map((itinerary) => (
+    
+selectedItineraries.map((itinerary) => (
+  <div className="itinerary-card" key={itinerary.id}>
 
-      <div
-        className="itinerary-card"
-        key={itinerary.id}
-      >
+    <div className="itinerary-timeline">
+      <div className="itinerary-time">
+        {itinerary.time?.slice(0, 5) || "--:--"}
+      </div>
+      <div className="itinerary-timeline-line" />
+    </div>
 
-        <div className="itinerary-time">
-          {itinerary.time?.slice(0, 5)}
+    <div className="itinerary-content">
+
+      <div className="itinerary-card-header">
+        <div className="itinerary-location">
+          {itinerary.location}
         </div>
-
-
-        <div className="itinerary-content">
-
-          <div className="itinerary-location">
-            {itinerary.location}
-          </div>
-
-
-          {itinerary.note && (
-            <div className="itinerary-note">
-              📝 {itinerary.note}
-            </div>
-          )}
-
-
-          {itinerary.googleMapsUrl && (
-            <a
-              href={itinerary.googleMapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="maps-link"
-            >
-              🗺️ Open in Google Maps →
-            </a>
-          )}
-
-        </div>
-
 
         <div className="itinerary-cost">
           ${Number(itinerary.cost || 0).toFixed(2)}
         </div>
-
-
-        {/* Edit / Delete */}
-
-        <div className="itinerary-actions">
-
-          <button
-            type="button"
-            className="edit-button"
-            onClick={() => handleEditItinerary(itinerary)}
-          >
-            ✏ Edit
-          </button>
-
-          <button
-            type="button"
-            className="delete-button"
-            onClick={() => handleDeleteItinerary(itinerary.id)}
-          >
-            🗑 Delete
-          </button>
-
-        </div>
-
       </div>
 
-    ))
+      {itinerary.note && (
+        <div className="itinerary-note">
+          {itinerary.note}
+        </div>
+      )}
+
+      {itinerary.googleMapsUrl && (
+        <a
+          href={itinerary.googleMapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="maps-link"
+        >
+          <icon name="map-pin" />
+          Open in Google Maps
+          <span>↗</span>
+        </a>
+      )}
+
+      <div className="itinerary-actions">
+        <button
+          type="button"
+          className="edit-button"
+          onClick={() => handleEditItinerary(itinerary)}
+        >
+          <icon name="pencil" />
+          Edit
+        </button>
+
+        <button
+          type="button"
+          className="delete-button"
+          onClick={() => handleDeleteItinerary(itinerary.id)}
+        >
+          <icon name="trash-2" />
+          Delete
+        </button>
+      </div>
+
+    </div>
+  </div>
+))
+
 
   )}
 
